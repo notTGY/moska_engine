@@ -11,25 +11,23 @@ async def main():
     worker = Worker()
 
     async def inv(messages: list[dict]):
-        async with client.responses.stream(
-            input=messages,
+        async with client.chat.completions.stream(
+            messages=messages,
             model="occ-4b",
+            temperature=0.7,
+            top_p=0.8,
+            presence_penalty=1.5,
             extra_body={
-                "chat_template_kwargs": {
-                    "enable_thinking": False,
-                },
-                "temperature":0.7,
-                "top_p":0.8,
-                "presence_penalty":1.5,
+                "chat_template_kwargs": {"enable_thinking": False},
             },
         ) as stream:
             print("stream created")
             async for event in stream:
-                if event.type == "response.output_text.delta":
+                if event.type == "content.delta":
                     print(event.delta, end="", flush=True)
             print()
             print()
-            return await stream.get_final_response()
+            return await stream.get_final_completion()
 
     def cb(x):
         print("From worker:", x)
