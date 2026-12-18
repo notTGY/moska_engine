@@ -2,3 +2,8 @@
 
 Full pipeline for running decomposer Harness + Deep Research + RL and eval on that.
 
+## Run engine example
+
+```
+uv run src/moska/examples/engine.py
+```
