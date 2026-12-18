@@ -17,8 +17,11 @@ async def main():
             model="occ-4b",
             extra_body={
                 "chat_template_kwargs": {
-                    "enable_thinking": "false",
+                    "enable_thinking": False,
                 },
+                "temperature":0.7,
+                "top_p":0.8,
+                "presence_penalty":1.5,
             },
         ) as stream:
             print("stream created")
