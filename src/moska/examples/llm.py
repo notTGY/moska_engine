@@ -11,13 +11,22 @@ async def main():
     worker = Worker()
 
     async def inv(messages: list[dict]):
+        print("inv", messages)
         async with client.responses.stream(
             input=messages,
             model="occ-4b",
+            extra_body={
+                "chat_template_kwargs": {
+                    "enable_thinking": "false",
+                },
+            },
         ) as stream:
+            print("stream created")
             async for event in stream:
                 if event.type == "response.output_text.delta":
                     print(event.delta, end="", flush=True)
+            print()
+            print()
             return await stream.get_final_response()
 
     def cb(x):
@@ -26,25 +35,21 @@ async def main():
     await worker.initialize(cb)
 
     session = await worker.new_session()
-    print(session)
 
     session.invoke = inv
     await worker.prompt(
         session_id=session.session_id,
         prompt={"role": "user", "content": "What is the weather in Paris?"},
     )
-    print(session)
 
     await worker.prompt(
         session_id=session.session_id,
         prompt={"role": "user", "content": "Actually, what is the weather in Tokyo?"},
     )
-    print(session)
 
     await asyncio.sleep(0)
     await session.end_event.wait()
     session.end_event.clear()
-    print(session)
 
     worker.close()
 
