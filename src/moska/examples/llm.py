@@ -11,7 +11,6 @@ async def main():
     worker = Worker()
 
     async def inv(messages: list[dict]):
-        print("inv", messages)
         async with client.responses.stream(
             input=messages,
             model="occ-4b",
