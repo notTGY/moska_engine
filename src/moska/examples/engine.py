@@ -6,6 +6,9 @@ from moska.engine import Worker
 async def main():
     worker = Worker()
 
+    async def inv(messages: list[dict]):
+        return { "role": "assistant", "content": "" }
+
     def cb(x):
         print("From worker:", x)
 
@@ -13,6 +16,7 @@ async def main():
 
     session = await worker.new_session()
     print(session)
+    session.invoke = inv
 
     await worker.prompt(
         session_id=session.session_id,

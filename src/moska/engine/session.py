@@ -20,7 +20,8 @@ class Session:
         self.pending = []
         self.__messages = []
         self.status = "ready"
-        self.start_event = asyncio.Event()
+        self.pending_changed = asyncio.Event()
+        self.end_event = asyncio.Event()
         self.cb = cb
         self.__task = None
 
@@ -33,10 +34,10 @@ class Session:
         )
 
     def prompt(self, prompt: Any):
-        if not self.__task:
-            self.__task = asyncio.create_task(self.__multiturn())
         self.pending.append(prompt)
-        self.start_event.set()
+        self.pending_changed.set()
+        if not self.__task:
+            self.__task = asyncio.create_task(self.__agent_loop())
 
     def close(self):
         if self.__task:
@@ -44,17 +45,7 @@ class Session:
         self.__task = None
 
     async def invoke(self, messages: list[dict]):
-        return {"role": "assistant", "content": ""}
-
-    def _settle(self):
-        self.history = self.__messages
-        self.__messages = []
-        self.status = "ready"
-
-    def _steer(self):
-        if self.pending:
-            self.__messages = self.__messages + self.pending
-            self.pending = []
+        raise "invoke must be set"
 
     async def _update(self, update: dict):
         try:
@@ -64,15 +55,25 @@ class Session:
         except Exception:
             logger.exception("Error in callback for session %s", self.session_id)
 
-    async def __turn(self):
-        await self.start_event.wait()
-        self.start_event.clear()
-        try:
-            self.status = "processing"
-            self.__messages = self.history.copy()
-            while self.pending:
-                self._steer()
+    async def __agent_loop(self):
+        await self.pending_changed.wait()
+        self.pending_changed.clear()
+        self.status = "processing"
+        self.__messages = self.history.copy()
 
+        while True:
+            if not self.pending:
+                self.status = "ready"
+                self.end_event.set()
+                await self.pending_changed.wait()
+                self.pending_changed.clear()
+                self.status = "processing"
+                self.__messages = self.history.copy()
+
+            self.__messages = self.__messages + self.pending
+            self.pending = []
+
+            try:
                 result = await self.invoke(self.__messages)
                 self.__messages.append(result)
                 await self._update(
@@ -81,16 +82,13 @@ class Session:
                         "content": result,
                     }
                 )
-        except Exception as e:
-            await self._update(
-                {
-                    "session_update": "error",
-                    "content": {"type": type(e).__name__, "message": str(e)},
-                }
-            )
-        finally:
-            self._settle()
-
-    async def __multiturn(self):
-        while True:
-            await self.__turn()
+            except Exception as e:
+                await self._update(
+                    {
+                        "session_update": "error",
+                        "content": {"type": type(e).__name__, "message": str(e)},
+                    }
+                )
+            finally:
+                self.history = self.__messages
+                self.__messages = []
