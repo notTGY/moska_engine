@@ -3,20 +3,20 @@ import asyncio
 from moska.engine import BaseWorker, BaseSession
 
 from openai import AsyncOpenAI
-from mcp import Client
+from mcp import Client as MCPClient
 
 from moska.mcp.add import mcp
 
 
 class Session(BaseSession):
-    def __init__(self, client: AsyncOpenAI):
+    def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
         super().__init__()
         self.client = client
+        self.mcpClient = mcpClient
 
     async def invoke(self, messages: list[dict]):
-        async with Client(mcp) as client:
-            tools = await client.get_tools()
-            print(tools)
+        tools = await self.mcpClient.list_tools()
+        print(tools)
 
         async with self.client.chat.completions.stream(
             messages=messages,
@@ -36,17 +36,19 @@ class Session(BaseSession):
             return await stream.get_final_completion()
 
 class Worker(BaseWorker):
-    def __init__(self, client: AsyncOpenAI):
+    def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
         super().__init__()
         self.client = client
+        self.mcpClient = mcpClient
 
     def create_session(self) -> BaseSession:
-        return Session(self.client)
+        return Session(self.client, self.mcpClient)
 
 
 async def main():
     client = AsyncOpenAI()
-    worker = Worker(client)
+    mcpClient = MCPClient(mcp)
+    worker = Worker(client, mcpClient)
 
     def cb(x):
         if "session_update" in x and x["session_update"] == "agent_message_chunk":
