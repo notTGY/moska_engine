@@ -15,23 +15,23 @@ class Session(BaseSession):
         self.mcpClient = mcpClient
 
     async def invoke(self, messages: list[dict]):
-        tools = await self.mcpClient.list_tools()
-        print(tools)
+        tools_response = await self.mcpClient.list_tools()
+        tools = [{
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description or tool.name,
+                "parameters": tool.input_schema,
+            },
+        }
+        for tool in tools_response.tools]
 
         async with self.client.chat.completions.stream(
             messages=messages,
             model="occ-4b",
             temperature=0.7,
             top_p=0.8,
-            tools=[{
-                "type": "function",
-                "function": {
-                    "name": tool.name,
-                    "description": tool.description or tool.name,
-                    "parameters": tool.input_schema,
-                },
-            }
-            for tool in tools.tools],
+            tools=tools,
             presence_penalty=1.5,
             extra_body={
                 "chat_template_kwargs": {"enable_thinking": False},
