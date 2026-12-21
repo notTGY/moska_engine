@@ -1,3 +1,3 @@
-from .session_with_mcp import SessionWithMCP
+from .session_with_mcp import SessionWithMCP, ClientParameters
 
-__all__ = ["SessionWithMCP"]
+__all__ = ["SessionWithMCP", "ClientParameters"]

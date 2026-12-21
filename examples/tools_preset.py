@@ -5,7 +5,7 @@ from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
 from moska.mcp.weather import mcp
-from moska.presets import SessionWithMCP
+from moska.presets import SessionWithMCP, ClientParameters
 
 
 class Worker(BaseWorker):
@@ -15,14 +15,17 @@ class Worker(BaseWorker):
         self.mcpClient = mcpClient
 
     def create_session(self) -> BaseSession:
-        return SessionWithMCP(
-            self.client,
-            self.mcpClient,
+        client_parameters = ClientParameters(
             model="occ-4b",
             temperature=0.7,
             top_p=0.8,
             presence_penalty=1.5,
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        )
+        return SessionWithMCP(
+            self.client,
+            self.mcpClient,
+            client_parameters=client_parameters,
         )
 
 
