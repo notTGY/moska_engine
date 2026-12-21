@@ -109,3 +109,4 @@ class BaseSession:
                         "content": {"type": type(e).__name__, "message": str(e)},
                     }
                 )
+                logger.exception("Error in agent loop for session %s", self.session_id)
