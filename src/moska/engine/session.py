@@ -86,8 +86,7 @@ class BaseSession:
                         "content": result,
                     }
                 )
-                tool_calls = result.choices[0].message.tool_calls or []
-                tool_results = await self.execute(tool_calls)
+                tool_results = await self.execute(result.choices[0].message.tool_calls or [])
                 __has_tool_results = len(tool_results) > 0
                 if __has_tool_results:
                     self.__messages.extend(tool_results)
