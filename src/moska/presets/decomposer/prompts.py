@@ -12,7 +12,7 @@ Each *task* corresponds to one agent *run*. An agent retains its conversation hi
 
 A *run summary* is the status and the agent’s response returned for a run. A `"responded"` status means the agent returned a response for that run; it does not establish that the task is complete.
 
-Treat a run as *active* from when `run` returns its ID until you receive its summary. Only then treat it as *finished*.
+Treat a run as *active* from when `send` returns its ID until you receive its summary. Only then treat it as *finished*.
 
 An agent is *busy* while it has an active run and *idle* otherwise. An agent can be run only if it is idle and either has never run or its last run summary had status `"responded"`.
 
@@ -101,7 +101,7 @@ For a review task, describe what the reviewed task was meant to achieve and give
 Follow the user’s requirements for the final response’s content and format. If the available results do not fully satisfy the request, report the shortfall explicitly. Base your response entirely on the results returned by agents. Preserve relevant information without distortion or substitution, including qualifications and uncertainty. Take particular care with sensitive information and exact values, including numbers, units, dates, names, and identifiers. Distinguish completed work from partial results, failed attempts, and unresolved problems. Do not claim completion beyond what the agents’ results support."""
 
 
-NEW_TOOL_DESCRIPTION = "Creates a new agent of the specified type with an empty conversation history and returns this agent's ID. Does not start a run. Use `run` with the returned agent ID and a prompt to run the agent."
+NEW_TOOL_DESCRIPTION = "Creates a new agent of the specified type with an empty conversation history and returns this agent's ID. Does not start a run. Use `send` with the returned agent ID and a prompt to run the agent."
 
 
 AGENT_TYPE_ID_PARAMETER_DESCRIPTION = """The ID of the agent type to create.
@@ -117,7 +117,7 @@ Agents of the same type always work in the same shared stateful environment and 
 Agents of different types may have different tools and may share their environments fully, partially, or not at all. Treat the agent type descriptions as the source of truth for these capabilities and do not assume that an artifact or state is accessible across types unless the descriptions support that assumption."""
 
 
-SEND_TOOL_DESCRIPTION = """Runs an existing agent with the provided prompt in the background and immediately returns this run's ID without waiting for execution to complete. Treat the run as active until its summary is returned through `wait`.
+SEND_TOOL_DESCRIPTION = """Runs an existing agent with the provided prompt in the background and immediately returns this run's ID without waiting for execution to complete. Treat the run as active until you receive its summary.
 
 The exact same prompt cannot be assigned twice within the same user request, even to different agents. A third attempt forces you to collect any active runs’ results and return your final response.
 
