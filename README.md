@@ -5,5 +5,5 @@ Full pipeline for running decomposer Harness + Deep Research + RL and eval on th
 ## Run engine example
 
 ```
-uv run src/moska/examples/engine.py
+uv run --env-file .env examples/llm.py
 ```
