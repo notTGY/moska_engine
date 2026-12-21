@@ -30,7 +30,8 @@ async def main():
     )
     print(session)
 
-    await asyncio.sleep(0)
+    await session.end_event.wait()
+    session.end_event.clear()
     print(session)
 
     worker.close()
