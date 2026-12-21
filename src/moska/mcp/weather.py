@@ -1,6 +1,6 @@
 from mcp.server import MCPServer
 
-mcp = MCPServer("Weather")
+mcp = MCPServer("Weather", log_level=None)
 
 
 @mcp.tool()

@@ -46,6 +46,9 @@ class BaseSession:
     async def invoke(self, messages: list[dict]):
         raise NotImplementedError("invoke must be set")
 
+    async def execute(self, tool_calls: list[dict]):
+        raise NotImplementedError("execute must be set")
+
     async def _emit(self, update: dict):
         try:
             result = self.cb({"session_id": self.session_id, "update": update})
