@@ -1,16 +1,35 @@
 import asyncio
+from types import SimpleNamespace
 
 from moska.engine import BaseSession, BaseWorker
 
 SYSTEM_MESSAGE = {"role": "system", "content": "You are a helpful assistant."}
 PARIS_PROMPT = {"role": "user", "content": "What is the weather in Paris?"}
 TOKYO_PROMPT = {"role": "user", "content": "Actually, what is the weather in Tokyo?"}
-ASSISTANT_REPLY = {"choices": [{"message": {"role": "assistant", "content": ""}}]}
+ASSISTANT_REPLY = SimpleNamespace(
+    choices=[
+        SimpleNamespace(
+            message=SimpleNamespace(
+                role="assistant",
+                content="",
+                tool_calls=None,
+            )
+        )
+    ]
+)
+ASSISTANT_MESSAGE = {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": None,
+}
 
 
 class Session(BaseSession):
     def invoke(self, messages: list[dict]):
         pass
+
+    async def execute(self, tool_calls: list[dict]):
+        return []
 
 
 class Worker(BaseWorker):
@@ -63,7 +82,7 @@ async def _run_engine_example():
         SYSTEM_MESSAGE,
         PARIS_PROMPT,
         TOKYO_PROMPT,
-        ASSISTANT_REPLY,
+        ASSISTANT_MESSAGE,
     ]
 
     worker.close()
