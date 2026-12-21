@@ -1,17 +1,16 @@
 import asyncio
 
-from moska.engine import Worker
+from moska.engine import BaseWorker, BaseSession
 
 from openai import AsyncOpenAI
 
+class Session(BaseSession):
+    def __init__(self, client: AsyncOpenAI):
+        super().__init__()
+        self.client = client
 
-async def main():
-    client = AsyncOpenAI()
-
-    worker = Worker()
-
-    async def inv(messages: list[dict]):
-        async with client.chat.completions.stream(
+    async def invoke(self, messages: list[dict]):
+        async with self.client.chat.completions.stream(
             messages=messages,
             model="occ-4b",
             temperature=0.7,
@@ -23,20 +22,36 @@ async def main():
         ) as stream:
             print("stream created")
             async for event in stream:
-                if event.type == "content.delta":
-                    print(event.delta, end="", flush=True)
+                self.cb({'session_update': 'agent_message_chunk', 'content': event})
             print()
             print()
             return await stream.get_final_completion()
 
+class Worker(BaseWorker):
+    def __init__(self, client: AsyncOpenAI):
+        super().__init__()
+        self.client = client
+
+    def create_session(self) -> BaseSession:
+        return Session(self.client)
+
+
+async def main():
+    client = AsyncOpenAI()
+    worker = Worker(client)
+
     def cb(x):
-        print("From worker:", x)
+        if "session_update" in x and x["session_update"] == "agent_message_chunk":
+            event = x["content"]
+            if event.type == "content.delta":
+                print(event.delta, end="", flush=True)
+        else:
+            print("From worker:", x)
 
     await worker.initialize(cb)
 
     session = await worker.new_session()
 
-    session.invoke = inv
     await worker.prompt(
         session_id=session.session_id,
         prompt={"role": "user", "content": "What is the weather in Paris?"},

@@ -1,6 +1,7 @@
 from typing import Any, Callable
+from abc import abstractmethod
 
-from .session import Session
+from .session import BaseSession
 
 
 def default_callback(*values: Any, **kwargs: Any) -> None:
@@ -23,7 +24,7 @@ class SessionNotFoundError(Exception):
         super().__init__(f"Session {session_id} not found")
 
 
-class Worker:
+class BaseWorker:
     def __init__(self):
         self.sessions = {}
         self.__running = False
@@ -36,10 +37,14 @@ class Worker:
         self.cb = cb
         return {"success": True}
 
-    async def new_session(self) -> Session:
+    @abstractmethod
+    def create_session(self) -> BaseSession:
+        return BaseSession()
+
+    async def new_session(self) -> BaseSession:
         if not self.__running:
             raise WorkerNotRunningError()
-        session = Session()
+        session = self.create_session()
         session.cb = self.cb
         self.sessions[session.session_id] = session
         return session

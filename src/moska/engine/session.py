@@ -11,7 +11,7 @@ initial_history = [{"role": "system", "content": "You are a helpful assistant."}
 initial_tools = []
 
 
-class Session:
+class BaseSession:
     def __init__(self):
         session_id = str(uuid.uuid4())
         self.session_id = session_id

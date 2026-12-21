@@ -1,4 +1,4 @@
-from .session import Session
-from .worker import Worker
+from .session import BaseSession
+from .worker import BaseWorker
 
-__all__ = ["Session", "Worker"]
+__all__ = ["BaseSession", "BaseWorker"]
