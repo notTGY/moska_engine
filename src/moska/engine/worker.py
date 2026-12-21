@@ -4,7 +4,7 @@ from .session import Session
 
 
 def default_callback(*values: Any, **kwargs: Any) -> None:
-    return None
+    raise NotImplementedError("callback must be set")
 
 
 class WorkerAlreadyRunningError(Exception):
@@ -39,7 +39,8 @@ class Worker:
     async def new_session(self) -> Session:
         if not self.__running:
             raise WorkerNotRunningError()
-        session = Session(self.cb)
+        session = Session()
+        session.cb = self.cb
         self.sessions[session.session_id] = session
         return session
 
