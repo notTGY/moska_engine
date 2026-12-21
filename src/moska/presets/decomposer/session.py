@@ -9,7 +9,7 @@ from openai import AsyncOpenAI
 
 from moska.engine import BaseSession
 from moska.presets.session_with_mcp import ClientParameters
-from .system_prompt import SYSTEM_PROMPT, NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION
+from .prompts import SYSTEM_PROMPT, NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION
 
 class DecomposerSession(BaseSession):
     def __init__(
