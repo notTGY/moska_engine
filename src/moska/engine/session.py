@@ -12,31 +12,31 @@ initial_tools = []
 
 
 class Session:
-    def __init__(self, cb: Callable):
+    def __init__(self):
         session_id = str(uuid.uuid4())
         self.session_id = session_id
         self.tools = deepcopy(initial_tools)
         self.history = deepcopy(initial_history)
-        self.pending = []
-        self.__messages = []
-        self.status = "ready"
-        self.start_event = asyncio.Event()
-        self.cb = cb
+        self.__messages = self.history.copy()
+        self._inbox: asyncio.Queue[Message] = asyncio.Queue()
+        self.end_event = asyncio.Event()
+        def default_callback(*values: Any, **kwargs: Any) -> None:
+            raise NotImplementedError("callback must be set")
+        self.cb = default_callback
         self.__task = None
 
     def __str__(self):
         return (
             f"Session(\n"
-            f"  status={self.status}, history={self.history}\n"
-            f"  pending={self.pending}, messages={self.__messages}\n"
+            f"  history={self.history}\n"
+            f"  pending={self._inbox.qsize()}, messages={self.__messages}\n"
             f")"
         )
 
     def prompt(self, prompt: Any):
-        if not self.__task:
-            self.__task = asyncio.create_task(self.__multiturn())
-        self.pending.append(prompt)
-        self.start_event.set()
+        self._inbox.put_nowait(prompt)
+        if self.__task is None:
+            self.__task = asyncio.create_task(self.__agent_loop())
 
     def close(self):
         if self.__task:
@@ -44,19 +44,9 @@ class Session:
         self.__task = None
 
     async def invoke(self, messages: list[dict]):
-        return {"role": "assistant", "content": ""}
+        raise NotImplementedError("invoke must be set")
 
-    def _settle(self):
-        self.history = self.__messages
-        self.__messages = []
-        self.status = "ready"
-
-    def _steer(self):
-        if self.pending:
-            self.__messages = self.__messages + self.pending
-            self.pending = []
-
-    async def _update(self, update: dict):
+    async def _emit(self, update: dict):
         try:
             result = self.cb({"session_id": self.session_id, "update": update})
             if inspect.isawaitable(result):
@@ -64,33 +54,34 @@ class Session:
         except Exception:
             logger.exception("Error in callback for session %s", self.session_id)
 
-    async def __turn(self):
-        await self.start_event.wait()
-        self.start_event.clear()
-        try:
-            self.status = "processing"
-            self.__messages = self.history.copy()
-            while self.pending:
-                self._steer()
+    async def __agent_loop(self):
+        while True:
+            if self._inbox.empty():
+                self.end_event.set()
+                self.history = self.__messages
+                self.__messages = []
 
+                incoming = await self._inbox.get()
+                self.__messages = self.history.copy()
+                self.__messages.append(incoming)
+
+            while not self._inbox.empty():
+                incoming = self._inbox.get_nowait()
+                self.__messages.append(incoming)
+
+            try:
                 result = await self.invoke(self.__messages)
                 self.__messages.append(result)
-                await self._update(
+                await self._emit(
                     {
                         "session_update": "agent_message_chunk",
                         "content": result,
                     }
                 )
-        except Exception as e:
-            await self._update(
-                {
-                    "session_update": "error",
-                    "content": {"type": type(e).__name__, "message": str(e)},
-                }
-            )
-        finally:
-            self._settle()
-
-    async def __multiturn(self):
-        while True:
-            await self.__turn()
+            except Exception as e:
+                await self._emit(
+                    {
+                        "session_update": "error",
+                        "content": {"type": type(e).__name__, "message": str(e)},
+                    }
+                )

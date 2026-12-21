@@ -1,3 +1,4 @@
+.env
 .venv/
 .cache/
 __pycache__/
@@ -14,3 +15,5 @@ RENDERER_INTEGRATION.md
 /public/
 
 /node_modules/
+
+**/*.swp
