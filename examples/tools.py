@@ -5,7 +5,7 @@ from moska.engine import BaseWorker, BaseSession
 from openai import AsyncOpenAI
 from mcp import Client as MCPClient
 
-from moska.mcp.add import mcp
+from moska.mcp.weather import mcp
 
 
 class Session(BaseSession):
@@ -23,6 +23,15 @@ class Session(BaseSession):
             model="occ-4b",
             temperature=0.7,
             top_p=0.8,
+            tools=[{
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description or tool.name,
+                    "parameters": tool.input_schema,
+                },
+            }
+            for tool in tools.tools],
             presence_penalty=1.5,
             extra_body={
                 "chat_template_kwargs": {"enable_thinking": False},
@@ -34,6 +43,13 @@ class Session(BaseSession):
             print()
             print()
             return await stream.get_final_completion()
+    
+    async def execute(self, tool_calls: list[dict]):
+        for tool_call in tool_calls:
+            tool_name = tool_call["name"]
+            tool_input = tool_call["arguments"]
+            result = await self.mcpClient.call_tool(tool_name, tool_input)
+            print(result)
 
 class Worker(BaseWorker):
     def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
@@ -47,35 +63,35 @@ class Worker(BaseWorker):
 
 async def main():
     client = AsyncOpenAI()
-    mcpClient = MCPClient(mcp)
-    worker = Worker(client, mcpClient)
+    async with MCPClient(mcp) as mcpClient:
+        worker = Worker(client, mcpClient)
 
-    def cb(x):
-        if "session_update" in x and x["session_update"] == "agent_message_chunk":
-            event = x["content"]
-            if event.type == "content.delta":
-                print(event.delta, end="", flush=True)
-        else:
-            print("From worker:", x)
+        def cb(x):
+            if "session_update" in x and x["session_update"] == "agent_message_chunk":
+                event = x["content"]
+                if event.type == "content.delta":
+                    print(event.delta, end="", flush=True)
+            else:
+                print("From worker:", x)
 
-    await worker.initialize(cb)
+        await worker.initialize(cb)
 
-    session = await worker.new_session()
+        session = await worker.new_session()
 
-    await worker.prompt(
-        session_id=session.session_id,
-        prompt={"role": "user", "content": "What is the weather in Paris?"},
-    )
+        await worker.prompt(
+            session_id=session.session_id,
+            prompt={"role": "user", "content": "What is the weather in Paris?"},
+        )
 
-    await worker.prompt(
-        session_id=session.session_id,
-        prompt={"role": "user", "content": "Actually, what is the weather in Tokyo?"},
-    )
+        await worker.prompt(
+            session_id=session.session_id,
+            prompt={"role": "user", "content": "Actually, what is the weather in Tokyo?"},
+        )
 
-    await session.end_event.wait()
-    session.end_event.clear()
+        await session.end_event.wait()
+        session.end_event.clear()
 
-    worker.close()
+        worker.close()
 
 
 if __name__ == "__main__":
