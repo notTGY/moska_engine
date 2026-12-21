@@ -3,7 +3,7 @@ import inspect
 import logging
 import uuid
 from copy import deepcopy
-from typing import Any, Callable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +18,12 @@ class BaseSession:
         self.tools = deepcopy(initial_tools)
         self.history = deepcopy(initial_history)
         self.__messages = self.history.copy()
-        self._inbox: asyncio.Queue[Message] = asyncio.Queue()
+        self._inbox: asyncio.Queue = asyncio.Queue()
         self.end_event = asyncio.Event()
+
         def default_callback(*values: Any, **kwargs: Any) -> None:
             raise NotImplementedError("callback must be set")
+
         self.cb = default_callback
         self.__task = None
 
@@ -75,18 +77,22 @@ class BaseSession:
 
             try:
                 result = await self.invoke(self.__messages)
-                self.__messages.append({
-                    "role": "assistant",
-                    "content": result.choices[0].message.content,
-                    "tool_calls": result.choices[0].message.tool_calls,
-                })
+                self.__messages.append(
+                    {
+                        "role": "assistant",
+                        "content": result.choices[0].message.content,
+                        "tool_calls": result.choices[0].message.tool_calls,
+                    }
+                )
                 await self._emit(
                     {
                         "session_update": "agent_message_chunk",
                         "content": result,
                     }
                 )
-                tool_results = await self.execute(result.choices[0].message.tool_calls or [])
+                tool_results = await self.execute(
+                    result.choices[0].message.tool_calls or []
+                )
                 __has_tool_results = len(tool_results) > 0
                 if __has_tool_results:
                     self.__messages.extend(tool_results)

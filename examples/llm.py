@@ -1,8 +1,9 @@
 import asyncio
 
-from moska.engine import BaseWorker, BaseSession
-
 from openai import AsyncOpenAI
+
+from moska.engine import BaseSession, BaseWorker
+
 
 class Session(BaseSession):
     def __init__(self, client: AsyncOpenAI):
@@ -21,8 +22,9 @@ class Session(BaseSession):
             },
         ) as stream:
             async for event in stream:
-                self.cb({'session_update': 'agent_message_chunk', 'content': event})
+                self.cb({"session_update": "agent_message_chunk", "content": event})
             return await stream.get_final_completion()
+
 
 class Worker(BaseWorker):
     def __init__(self, client: AsyncOpenAI):

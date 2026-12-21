@@ -1,11 +1,10 @@
 import asyncio
 import json
 
-from moska.engine import BaseWorker, BaseSession
-
-from openai import AsyncOpenAI
 from mcp import Client as MCPClient
+from openai import AsyncOpenAI
 
+from moska.engine import BaseSession, BaseWorker
 from moska.mcp.weather import mcp
 
 
@@ -17,15 +16,17 @@ class Session(BaseSession):
 
     async def invoke(self, messages: list[dict]):
         tools_response = await self.mcpClient.list_tools()
-        tools = [{
-            "type": "function",
-            "function": {
-                "name": tool.name,
-                "description": tool.description or tool.name,
-                "parameters": tool.input_schema,
-            },
-        }
-        for tool in tools_response.tools]
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "description": tool.description or tool.name,
+                    "parameters": tool.input_schema,
+                },
+            }
+            for tool in tools_response.tools
+        ]
 
         async with self.client.chat.completions.stream(
             messages=messages,
@@ -39,21 +40,24 @@ class Session(BaseSession):
             },
         ) as stream:
             async for event in stream:
-                self.cb({'session_update': 'agent_message_chunk', 'content': event})
+                self.cb({"session_update": "agent_message_chunk", "content": event})
             return await stream.get_final_completion()
-    
+
     async def execute(self, tool_calls: list[dict]):
         results = []
         for tool_call in tool_calls:
             tool_name = tool_call.function.name
             tool_input = json.loads(tool_call.function.arguments)
             result = await self.mcpClient.call_tool(tool_name, tool_input)
-            results.append({
-                "role": "tool",
-                "tool_call_id": tool_call.id,
-                "content": result.content[0].text,
-            })
+            results.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": result.content[0].text,
+                }
+            )
         return results
+
 
 class Worker(BaseWorker):
     def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
@@ -92,7 +96,10 @@ async def main():
 
         await worker.prompt(
             session_id=session.session_id,
-            prompt={"role": "user", "content": "Actually, what is the weather in Tokyo?"},
+            prompt={
+                "role": "user",
+                "content": "Actually, what is the weather in Tokyo?",
+            },
         )
 
         await session.end_event.wait()

@@ -1,15 +1,17 @@
 import asyncio
 
-from moska.engine import BaseWorker, BaseSession
+from moska.engine import BaseSession, BaseWorker
 
 SYSTEM_MESSAGE = {"role": "system", "content": "You are a helpful assistant."}
 PARIS_PROMPT = {"role": "user", "content": "What is the weather in Paris?"}
 TOKYO_PROMPT = {"role": "user", "content": "Actually, what is the weather in Tokyo?"}
 ASSISTANT_REPLY = {"choices": [{"message": {"role": "assistant", "content": ""}}]}
 
+
 class Session(BaseSession):
     def invoke(self, messages: list[dict]):
         pass
+
 
 class Worker(BaseWorker):
     def create_session(self) -> BaseSession:
