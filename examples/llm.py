@@ -20,11 +20,8 @@ class Session(BaseSession):
                 "chat_template_kwargs": {"enable_thinking": False},
             },
         ) as stream:
-            print("stream created")
             async for event in stream:
                 self.cb({'session_update': 'agent_message_chunk', 'content': event})
-            print()
-            print()
             return await stream.get_final_completion()
 
 class Worker(BaseWorker):
@@ -45,6 +42,9 @@ async def main():
             event = x["content"]
             if event.type == "content.delta":
                 print(event.delta, end="", flush=True)
+            elif event.type == "content.done":
+                print()
+                print()
         else:
             print("From worker:", x)
 

@@ -37,11 +37,8 @@ class Session(BaseSession):
                 "chat_template_kwargs": {"enable_thinking": False},
             },
         ) as stream:
-            print("stream created")
             async for event in stream:
                 self.cb({'session_update': 'agent_message_chunk', 'content': event})
-            print()
-            print()
             return await stream.get_final_completion()
     
     async def execute(self, tool_calls: list[dict]):
@@ -49,7 +46,6 @@ class Session(BaseSession):
             tool_name = tool_call["name"]
             tool_input = tool_call["arguments"]
             result = await self.mcpClient.call_tool(tool_name, tool_input)
-            print(result)
 
 class Worker(BaseWorker):
     def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
@@ -71,6 +67,9 @@ async def main():
                 event = x["content"]
                 if event.type == "content.delta":
                     print(event.delta, end="", flush=True)
+                elif event.type == "content.done":
+                    print()
+                    print()
             else:
                 print("From worker:", x)
 
