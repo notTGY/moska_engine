@@ -11,12 +11,6 @@ from moska.engine import BaseSession
 from moska.presets.session_with_mcp import ClientParameters
 from .system_prompt import SYSTEM_PROMPT, NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION
 
-
-def _tool_result(payload: dict) -> CallToolResult:
-    return CallToolResult(
-        content=[TextContent(type="text", text=json.dumps(payload))],
-    )
-
 class DecomposerSession(BaseSession):
     def __init__(
         self,
@@ -83,10 +77,14 @@ class DecomposerSession(BaseSession):
 
     
     async def new(self, tool_input: dict):
-        return _tool_result({"session_id": str(uuid.uuid4())})
+        return CallToolResult(
+            content=[TextContent(type="text", text=json.dumps({"session_id": str(uuid.uuid4())}))],
+        )
     
     async def send(self, tool_input: dict):
-        return _tool_result({"message": "success"})
+        return CallToolResult(
+            content=[TextContent(type="text", text=json.dumps({"message": "success"}))],
+        )
 
     async def execute(self, tool_calls: list[dict]):
         results = []
