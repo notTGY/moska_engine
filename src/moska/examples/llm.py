@@ -47,7 +47,6 @@ async def main():
         prompt={"role": "user", "content": "Actually, what is the weather in Tokyo?"},
     )
 
-    await asyncio.sleep(0)
     await session.end_event.wait()
     session.end_event.clear()
 
