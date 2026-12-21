@@ -19,7 +19,7 @@ class Worker(BaseWorker):
             presence_penalty=1.5,
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
-        return DecomposerSessionNonStreaming(
+        return DecomposerSession(
             self.client,
             client_parameters=client_parameters,
         )
@@ -46,7 +46,7 @@ async def main():
 
     await worker.prompt(
         session_id=session.session_id,
-        prompt={"role": "user", "content": "Create a new subagent for weather"},
+        prompt={"role": "user", "content": "What is the weather in Paris?"},
     )
 
     await session.end_event.wait()

@@ -109,13 +109,23 @@ class DecomposerSession(BaseSession):
 
 class DecomposerSessionNonStreaming(DecomposerSession):
     async def invoke(self, messages: list[dict]):
-        tools = self.tools
-
-        async with self.client.chat.completions.stream(
+        completion = await self.client.chat.completions.create(
             messages=messages,
-            tools=tools,
+            tools=self.tools,
             **asdict(self.client_parameters),
-        ) as stream:
-            async for event in stream:
-                self.cb({"session_update": "agent_message_chunk", "content": event})
-            return await stream.get_final_completion()
+        )
+        content = completion.choices[0].message.content
+        if content:
+            self.cb(
+                {
+                    "session_update": "agent_message_chunk",
+                    "content": SimpleNamespace(type="content.delta", delta=content),
+                }
+            )
+        self.cb(
+            {
+                "session_update": "agent_message_chunk",
+                "content": SimpleNamespace(type="content.done", content=content),
+            }
+        )
+        return completion
