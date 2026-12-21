@@ -3,7 +3,7 @@ import asyncio
 from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
-from moska.presets import DecomposerSession, ClientParameters
+from moska.presets import DecomposerSession, DecomposerSessionNonStreaming, ClientParameters
 
 
 class Worker(BaseWorker):
@@ -19,7 +19,7 @@ class Worker(BaseWorker):
             presence_penalty=1.5,
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
-        return DecomposerSession(
+        return DecomposerSessionNonStreaming(
             self.client,
             client_parameters=client_parameters,
         )
