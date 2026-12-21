@@ -1,4 +1,6 @@
 import json
+from dataclasses import asdict, dataclass
+from typing import Any
 
 from mcp import Client as MCPClient
 from openai import AsyncOpenAI
@@ -6,14 +8,13 @@ from openai import AsyncOpenAI
 from moska.engine import BaseSession
 
 
-# client parameters namespace
-ClientParameters = SimpleNamespace(
-    model: str = "gpt-4o",
-    temperature=None,
-    top_p=None,
-    presence_penalty=None,
-    extra_body=None,
-)
+@dataclass
+class ClientParameters:
+    model: str = "gpt-4o"
+    temperature: float | None = None
+    top_p: float | None = None
+    presence_penalty: float | None = None
+    extra_body: dict[str, Any] | None = None
 
 
 class SessionWithMCP(BaseSession):
@@ -21,12 +22,12 @@ class SessionWithMCP(BaseSession):
         self,
         client: AsyncOpenAI,
         mcpClient: MCPClient,
-        client_parameters: ClientParameters = ClientParameters(),
+        client_parameters: ClientParameters | None = None,
     ):
         super().__init__()
         self.client = client
         self.mcpClient = mcpClient
-        self.client_parameters = client_parameters
+        self.client_parameters = client_parameters or ClientParameters()
 
     async def invoke(self, messages: list[dict]):
         tools_response = await self.mcpClient.list_tools()
@@ -45,7 +46,7 @@ class SessionWithMCP(BaseSession):
         async with self.client.chat.completions.stream(
             messages=messages,
             tools=tools,
-            **self.client_parameters,
+            **asdict(self.client_parameters),
         ) as stream:
             async for event in stream:
                 self.cb({"session_update": "agent_message_chunk", "content": event})

@@ -38,7 +38,7 @@ async def main():
             if "session_update" in x and x["session_update"] == "agent_message_chunk":
                 event = x["content"]
                 if event.type == "content.delta":
-                    print(event.delta, end="", flush=True)
+                    print(f"\033[96m{event.delta}\033[0m", end="", flush=True)
                 elif event.type == "content.done":
                     print()
                     print()
