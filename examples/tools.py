@@ -5,7 +5,7 @@ from moska.engine import BaseWorker, BaseSession
 from openai import AsyncOpenAI
 from mcp import Client
 
-from examples.mcp.add import mcp
+from moska.mcp.add import mcp
 
 
 class Session(BaseSession):
