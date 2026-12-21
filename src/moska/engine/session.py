@@ -80,23 +80,23 @@ class BaseSession:
                     "content": result.choices[0].message.content,
                     "tool_calls": result.choices[0].message.tool_calls,
                 })
-                print(self.__messages)
                 await self._emit(
                     {
                         "session_update": "agent_message_chunk",
                         "content": result,
                     }
                 )
-                tool_calls = result.choices[0].message.tool_calls
-                results = await self.execute(tool_calls)
-                self.__messages.extend(results)
-                await self._emit(
-                    {
-                        "session_update": "tool_results",
-                        "content": results,
-                    }
-                )
-                __has_tool_results = len(tool_calls) > 0
+                tool_calls = result.choices[0].message.tool_calls or []
+                tool_results = await self.execute(tool_calls)
+                __has_tool_results = len(tool_results) > 0
+                if __has_tool_results:
+                    self.__messages.extend(tool_results)
+                    await self._emit(
+                        {
+                            "session_update": "tool_results",
+                            "content": tool_results,
+                        }
+                    )
             except Exception as e:
                 await self._emit(
                     {
