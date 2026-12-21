@@ -3,7 +3,7 @@ import asyncio
 from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
-from moska.presets import DecomposerSession, DecomposerSessionNonStreaming, ClientParameters
+from moska.presets import DecomposerSession, DecomposerSessionNonStreaming, ClientParameters, print_cb
 
 
 class Worker(BaseWorker):
@@ -29,20 +29,7 @@ async def main():
     client = AsyncOpenAI()
     worker = Worker(client)
 
-    def cb(x):
-        if "session_update" in x and x["session_update"] == "agent_message_chunk":
-            event = x["content"]
-            if event.type == "content.delta":
-                print(f"\033[96m{event.delta}\033[0m", end="", flush=True)
-            elif event.type == "content.done":
-                print()
-                print()
-        elif "update" in x and x["update"]["session_update"] == "tool_results":
-            print("\033[35mTool result:", x["update"]["content"], "\033[0m")
-        else:
-            print("\033[33mFrom worker:", x, "\033[0m")
-
-    await worker.initialize(cb)
+    await worker.initialize(print_cb)
 
     session = await worker.new_session()
 

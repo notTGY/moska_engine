@@ -5,7 +5,7 @@ from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
 from moska.mcp.weather import mcp
-from moska.presets import SessionWithMCP, ClientParameters
+from moska.presets import SessionWithMCP, ClientParameters, print_cb
 
 
 class Worker(BaseWorker):
@@ -34,18 +34,7 @@ async def main():
     async with MCPClient(mcp) as mcpClient:
         worker = Worker(client, mcpClient)
 
-        def cb(x):
-            if "session_update" in x and x["session_update"] == "agent_message_chunk":
-                event = x["content"]
-                if event.type == "content.delta":
-                    print(f"\033[96m{event.delta}\033[0m", end="", flush=True)
-                elif event.type == "content.done":
-                    print()
-                    print()
-            else:
-                print("From worker:", x)
-
-        await worker.initialize(cb)
+        await worker.initialize(print_cb)
 
         session = await worker.new_session()
 
