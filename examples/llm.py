@@ -3,6 +3,8 @@ import asyncio
 from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
+from moska.presets import print_cb
+
 
 
 class Session(BaseSession):
@@ -39,18 +41,7 @@ async def main():
     client = AsyncOpenAI()
     worker = Worker(client)
 
-    def cb(x):
-        if "session_update" in x and x["session_update"] == "agent_message_chunk":
-            event = x["content"]
-            if event.type == "content.delta":
-                print(event.delta, end="", flush=True)
-            elif event.type == "content.done":
-                print()
-                print()
-        else:
-            print("From worker:", x)
-
-    await worker.initialize(cb)
+    await worker.initialize(print_cb)
 
     session = await worker.new_session()
 
