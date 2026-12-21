@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 from moska.engine import BaseWorker, BaseSession
 
@@ -42,10 +43,17 @@ class Session(BaseSession):
             return await stream.get_final_completion()
     
     async def execute(self, tool_calls: list[dict]):
+        results = []
         for tool_call in tool_calls:
-            tool_name = tool_call["name"]
-            tool_input = tool_call["arguments"]
+            tool_name = tool_call.function.name
+            tool_input = json.loads(tool_call.function.arguments)
             result = await self.mcpClient.call_tool(tool_name, tool_input)
+            results.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": result.content[0].text,
+            })
+        return results
 
 class Worker(BaseWorker):
     def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):

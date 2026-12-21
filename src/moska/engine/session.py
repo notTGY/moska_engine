@@ -58,8 +58,9 @@ class BaseSession:
             logger.exception("Error in callback for session %s", self.session_id)
 
     async def __agent_loop(self):
+        __has_tool_results = False
         while True:
-            if self._inbox.empty():
+            if self._inbox.empty() and not __has_tool_results:
                 self.end_event.set()
                 self.history = self.__messages
                 self.__messages = []
@@ -74,13 +75,28 @@ class BaseSession:
 
             try:
                 result = await self.invoke(self.__messages)
-                self.__messages.append(result)
+                self.__messages.append({
+                    "role": "assistant",
+                    "content": result.choices[0].message.content,
+                    "tool_calls": result.choices[0].message.tool_calls,
+                })
+                print(self.__messages)
                 await self._emit(
                     {
                         "session_update": "agent_message_chunk",
                         "content": result,
                     }
                 )
+                tool_calls = result.choices[0].message.tool_calls
+                results = await self.execute(tool_calls)
+                self.__messages.extend(results)
+                await self._emit(
+                    {
+                        "session_update": "tool_results",
+                        "content": results,
+                    }
+                )
+                __has_tool_results = len(tool_calls) > 0
             except Exception as e:
                 await self._emit(
                     {
