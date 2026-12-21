@@ -62,7 +62,7 @@ class Session:
                 self.__messages = []
 
                 incoming = await self._inbox.get()
-                self.__message = self.history.copy()
+                self.__messages = self.history.copy()
                 self.__messages.append(incoming)
 
             while not self._inbox.empty():
