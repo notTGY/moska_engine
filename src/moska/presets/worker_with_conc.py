@@ -14,6 +14,7 @@ class WorkerWithConc(BaseWorker):
     async def __watch_session(self, session: BaseSession):
         await session.ready.wait()
         session.ready.clear()
+        session.ready.set()
         self.__watch_tasks.pop(session.session_id)
         self.semaphore.release()
 

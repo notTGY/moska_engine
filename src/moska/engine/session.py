@@ -36,6 +36,7 @@ class BaseSession:
         )
 
     def prompt(self, prompt: Any):
+        self.ready.clear()
         self._inbox.put_nowait(prompt)
         if self.__task is None:
             self.__task = asyncio.create_task(self.__agent_loop())
