@@ -170,9 +170,7 @@ class DuckDuckGoBackend:
                 )
                 if not hits:
                     self._backends = [
-                        backend
-                        for backend in self._backends
-                        if backend != "duckduckgo"
+                        backend for backend in self._backends if backend != "duckduckgo"
                     ]
             if len(hits) < limit:
                 extra = await asyncio.to_thread(
@@ -180,9 +178,7 @@ class DuckDuckGoBackend:
                     query,
                     limit,
                     tuple(
-                        backend
-                        for backend in self._backends
-                        if backend != "duckduckgo"
+                        backend for backend in self._backends if backend != "duckduckgo"
                     ),
                 )
                 hits = _merge_hits(hits, extra, limit)

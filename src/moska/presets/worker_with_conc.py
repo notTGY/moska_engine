@@ -1,7 +1,8 @@
 import asyncio
 from typing import Any
 
-from moska.engine import BaseSession, BaseWorker, SessionNotFoundError
+from moska.engine import BaseSession, BaseWorker
+from moska.engine.worker import SessionNotFoundError
 
 
 class WorkerWithConc(BaseWorker):

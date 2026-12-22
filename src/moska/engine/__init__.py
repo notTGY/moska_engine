@@ -1,4 +1,4 @@
 from .session import BaseSession
-from .worker import BaseWorker, SessionNotFoundError
+from .worker import BaseWorker
 
-__all__ = ["BaseSession", "BaseWorker", "SessionNotFoundError"]
+__all__ = ["BaseSession", "BaseWorker"]
