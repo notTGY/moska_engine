@@ -22,14 +22,6 @@ class Agent:
     description: str
 
 
-def callback_for_agent_id(agent_id: str):
-    def cb(x):
-        if isinstance(x["update"]["content"], ChatCompletion):
-            print(f"\033[33mCallback for agent {agent_id}", x, "\033[0m")
-
-    return cb
-
-
 class DecomposerSession(SessionWithMCP):
     def __init__(
         self,
@@ -162,11 +154,23 @@ class DecomposerWorker(BaseWorker):
         self.client = client
         self.agents = agents
         self.client_parameters = client_parameters
+        self.subsessions = {}
+
+    def callback_for_agent_id(self, agent_id: str):
+        def cb(x):
+            if not "update" in x:
+                return
+            if not x["update"]["session_update"] == "agent_message_chunk":
+                return
+            session_id = x["session_id"]
+            print(f"Callback for agent {agent_id}; session {session_id}", x)
+
+        return cb
 
     async def initialize(self, cb: Callable[[dict], None]):
         res = await super().initialize(cb)
         for agent in self.agents:
-            await agent.worker.initialize(callback_for_agent_id(agent.id))
+            await agent.worker.initialize(self.callback_for_agent_id(agent.id))
         return res
 
     def create_session(self) -> BaseSession:
