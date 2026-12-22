@@ -27,6 +27,8 @@ class DecomposerSession(SessionWithMCP):
         self,
         client: AsyncOpenAI,
         agents: list[Agent],
+        new: Callable[[dict], dict],
+        send: Callable[[dict], dict],
         mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
     ):
@@ -34,6 +36,9 @@ class DecomposerSession(SessionWithMCP):
             client=client, mcpClient=mcpClient, client_parameters=client_parameters
         )
         self.agents = agents
+        self.new = new
+        self.send = send
+        self.subsessions = {}
 
         self.history = [
             {
@@ -45,8 +50,6 @@ class DecomposerSession(SessionWithMCP):
                 ),
             }
         ]
-
-        self.subsessions = {}
 
         self.tools = [
             {
@@ -80,35 +83,11 @@ class DecomposerSession(SessionWithMCP):
             },
         ]
 
-    async def new(self, tool_input: dict):
-        agent_type_id = tool_input["agent_type_id"]
-        try:
-            agent = next(agent for agent in self.agents if agent.id == agent_type_id)
-        except StopIteration:
-            raise ValueError(f"Unknown agent type id: {agent_type_id}")
-        session = await agent.worker.new_session()
-        self.subsessions[session.session_id] = session
-        return CallToolResult(
-            content=[
-                TextContent(
-                    type="text", text=json.dumps({"session_id": session.session_id})
-                )
-            ],
-        )
-
-    async def send(self, tool_input: dict):
-        session_id = tool_input["session_id"]
-        prompt = tool_input["prompt"]
-        if session_id not in self.subsessions:
-            raise ValueError(f"Unknown session id: {session_id}")
-        session = self.subsessions[session_id]
-        session.prompt({"role": "user", "content": prompt})
-        result = "success"
-        await session.end_event.wait()
-        session.end_event.clear()
-        return CallToolResult(
-            content=[TextContent(type="text", text=json.dumps({"result": result}))],
-        )
+    def close(self):
+        super().close()
+        for session in self.subsessions.values():
+            session.close()
+        self.subsessions.clear()
 
     async def execute(self, tool_calls: list[dict]):
         results = []
@@ -117,9 +96,9 @@ class DecomposerSession(SessionWithMCP):
                 tool_name = tool_call.function.name
                 tool_input = json.loads(tool_call.function.arguments)
                 if tool_name == "new":
-                    result = await self.new(tool_input)
+                    result = await self.new(self, tool_input)
                 elif tool_name == "send":
-                    result = await self.send(tool_input)
+                    result = await self.send(self, tool_input)
                 elif self.mcpClient is not None:
                     result = await self.mcpClient.call_tool(tool_name, tool_input)
                 else:
@@ -173,12 +152,49 @@ class DecomposerWorker(BaseWorker):
             await agent.worker.initialize(self.callback_for_agent_id(agent.id))
         return res
 
+    async def new(self, _session: DecomposerSession, tool_input: dict):
+        agent_type_id = tool_input["agent_type_id"]
+        try:
+            agent = next(agent for agent in self.agents if agent.id == agent_type_id)
+        except StopIteration:
+            raise ValueError(f"Unknown agent type id: {agent_type_id}")
+        session = await agent.worker.new_session()
+        _session.subsessions[session.session_id] = session
+        return CallToolResult(
+            content=[
+                TextContent(
+                    type="text", text=json.dumps({"session_id": session.session_id})
+                )
+            ],
+        )
+
+    async def send(self, _session: DecomposerSession, tool_input: dict):
+        session_id = tool_input["session_id"]
+        prompt = tool_input["prompt"]
+        if session_id not in _session.subsessions:
+            raise ValueError(f"Unknown session id: {session_id}")
+        session = _session.subsessions[session_id]
+        session.prompt({"role": "user", "content": prompt})
+        await session.end_event.wait()
+        session.end_event.clear()
+        result = session.history[-1]["content"]
+        return CallToolResult(
+            content=[TextContent(type="text", text=json.dumps({"result": result}))],
+        )
+
     def create_session(self) -> BaseSession:
         return DecomposerSession(
             self.client,
+            new=self.new,
+            send=self.send,
             agents=self.agents,
             client_parameters=self.client_parameters,
         )
+
+    def close(self):
+        super().close()
+        for agent in self.agents:
+            agent.worker.close()
 
 
 __all__ = ["Agent", "DecomposerSession", "DecomposerWorker"]
