@@ -11,7 +11,6 @@ from moska.engine import BaseSession
 from moska.presets.session_with_mcp import ClientParameters
 
 from .backend import SearchBackend
-from .duckduckgo import DuckDuckGoBackend
 from .prompts import (
     FORMAT_ERROR_MESSAGE,
     LAST_TURN_MESSAGE,
@@ -76,7 +75,7 @@ class SearchSession(BaseSession):
     def __init__(
         self,
         client: AsyncOpenAI,
-        backend: SearchBackend | None = None,
+        backend: SearchBackend,
         client_parameters: ClientParameters | None = None,
         max_turns: int = 64,
         context_limit_tokens: int = 98304,
@@ -84,7 +83,7 @@ class SearchSession(BaseSession):
     ):
         super().__init__()
         self.client = client
-        self.backend = backend or DuckDuckGoBackend()
+        self.backend = backend
         self.client_parameters = client_parameters or ClientParameters()
         self.max_turns = max_turns
         self.context_limit_tokens = context_limit_tokens

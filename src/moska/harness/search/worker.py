@@ -4,7 +4,6 @@ from moska.engine import BaseSession, BaseWorker
 from moska.presets.session_with_mcp import ClientParameters
 
 from .backend import SearchBackend
-from .duckduckgo import DuckDuckGoBackend
 from .session import SearchSession
 
 
@@ -12,7 +11,7 @@ class SearchWorker(BaseWorker):
     def __init__(
         self,
         client: AsyncOpenAI,
-        backend: SearchBackend | None = None,
+        backend: SearchBackend,
         client_parameters: ClientParameters | None = None,
         max_turns: int = 64,
         context_limit_tokens: int = 98304,
@@ -29,7 +28,7 @@ class SearchWorker(BaseWorker):
     def create_session(self) -> BaseSession:
         return SearchSession(
             self.client,
-            backend=self.backend or DuckDuckGoBackend(),
+            backend=self.backend,
             client_parameters=self.client_parameters,
             max_turns=self.max_turns,
             context_limit_tokens=self.context_limit_tokens,
