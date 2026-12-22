@@ -55,9 +55,11 @@ async def main():
         prompt={"role": "user", "content": "What is the weather in Tokyo?"},
     )
 
-    await session1.ready.wait()
+    await asyncio.gather(
+        session1.ready.wait(),
+        session2.ready.wait(),
+    )
     session1.ready.clear()
-    await session2.ready.wait()
     session2.ready.clear()
 
     worker.close()
