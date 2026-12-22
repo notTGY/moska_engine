@@ -1,6 +1,6 @@
 import json
-from dataclasses import dataclass
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
@@ -156,7 +156,7 @@ class DecomposerWorker(BaseWorker):
         self.client = client
         self.agents = agents
         self.client_parameters = client_parameters
-    
+
     async def initialize(self, cb: Callable[[dict], None]):
         res = await super().initialize(cb)
         for agent in self.agents:
