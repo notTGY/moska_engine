@@ -33,14 +33,13 @@ class DecomposerSession(SessionWithMCP):
         )
         self.agents = agents
 
-        available_agent_types = [
-            f"| {agent.id} | {agent.description} |" for agent in agents
-        ]
         self.history = [
             {
                 "role": "system",
                 "content": SYSTEM_PROMPT.format(
-                    available_agent_types=available_agent_types
+                    available_agent_types=[
+                        f"| {agent.id} | {agent.description} |" for agent in agents
+                    ]
                 ),
             }
         ]
