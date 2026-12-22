@@ -18,7 +18,7 @@ class BaseSession:
         self.max_turns = max_turns
         self.tools = deepcopy(initial_tools)
         self.history = deepcopy(initial_history)
-        self.__messages = self.history.copy()
+        self._messages = []
         self._inbox: asyncio.Queue = asyncio.Queue()
         self.ready = asyncio.Event()
 
@@ -33,7 +33,7 @@ class BaseSession:
         return (
             f"Session(\n"
             f"  history={self.history}\n"
-            f"  pending={self._inbox.qsize()}, messages={self.__messages}\n"
+            f"  pending={self._inbox.qsize()}, messages={self._messages}\n"
             f")"
         )
 
@@ -66,24 +66,25 @@ class BaseSession:
         self.ready.set()
 
     async def _agent_loop(self):
+        self._messages = self.history.copy()
         __has_tool_results = False
         while True:
             if self._inbox.empty() and not __has_tool_results:
                 self._on_ready()
-                self.history = self.__messages
-                self.__messages = []
+                self.history = self._messages
+                self._messages = []
 
                 incoming = await self._inbox.get()
-                self.__messages = self.history.copy()
-                self.__messages.append(incoming)
+                self._messages = self.history.copy()
+                self._messages.append(incoming)
 
             while not self._inbox.empty():
                 incoming = self._inbox.get_nowait()
-                self.__messages.append(incoming)
+                self._messages.append(incoming)
 
             try:
-                result = await self.invoke(self.__messages)
-                self.__messages.append(
+                result = await self.invoke(self._messages)
+                self._messages.append(
                     {
                         "role": "assistant",
                         "content": result.choices[0].message.content,
@@ -102,7 +103,7 @@ class BaseSession:
                     tool_results = await self.execute(tool_calls)
                 __has_tool_results = len(tool_results) > 0
                 if __has_tool_results:
-                    self.__messages.extend(tool_results)
+                    self._messages.extend(tool_results)
                     await self._emit(
                         {
                             "session_update": "tool_results",
@@ -111,8 +112,8 @@ class BaseSession:
                     )
                 self.__turn_count += 1
                 if self.max_turns is not None and self.__turn_count >= self.max_turns:
-                    self.history = self.__messages
-                    self.__messages = []
+                    self.history = self._messages
+                    self._messages = []
                     self._on_ready()
                     await self._emit(
                         {
