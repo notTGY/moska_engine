@@ -59,11 +59,14 @@ class BaseSession:
         except Exception:
             logger.exception("Error in callback for session %s", self.session_id)
 
+    def on_ready(self):
+        self.ready.set()
+
     async def __agent_loop(self):
         __has_tool_results = False
         while True:
             if self._inbox.empty() and not __has_tool_results:
-                self.ready.set()
+                self.on_ready()
                 self.history = self.__messages
                 self.__messages = []
 

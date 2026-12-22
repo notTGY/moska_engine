@@ -47,8 +47,8 @@ async def main():
             prompt={"role": "user", "content": "What is the weather in Paris?"},
         )
 
-        await session.ready.wait()
-        session.ready.clear()
+        await session.end_event.wait()
+        session.end_event.clear()
 
         worker.close()
 

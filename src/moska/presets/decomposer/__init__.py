@@ -1,5 +1,6 @@
 import json
 import logging
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -39,6 +40,8 @@ class DecomposerSession(SessionWithMCP):
         self.new = new
         self.send = send
         self.subsessions = {}
+        self.active_subsessions = set()
+        self.end_event = asyncio.Event()
 
         self.history = [
             {
@@ -120,6 +123,12 @@ class DecomposerSession(SessionWithMCP):
                 )
 
         return results
+    
+    def on_ready(self):
+        super().on_ready()
+        
+        if len(self.active_subsessions) == 0:
+            self.end_event.set()
 
 
 class DecomposerWorker(BaseWorker):
@@ -167,6 +176,15 @@ class DecomposerWorker(BaseWorker):
                 )
             ],
         )
+    
+    async def __deliver_result(self, _session: DecomposerSession, session: BaseSession):
+        await session.ready.wait()
+        session.ready.clear()
+        result = session.history[-1]["content"]
+        content = f"From session {session.session_id}: {result}"
+        _session.prompt({"role": "user", "content": content})
+        _session.active_subsessions.remove(session.session_id)
+
 
     async def send(self, _session: DecomposerSession, tool_input: dict):
         session_id = tool_input["session_id"]
@@ -175,9 +193,9 @@ class DecomposerWorker(BaseWorker):
             raise ValueError(f"Unknown session id: {session_id}")
         session = _session.subsessions[session_id]
         session.prompt({"role": "user", "content": prompt})
-        await session.ready.wait()
-        session.ready.clear()
-        result = session.history[-1]["content"]
+        _session.active_subsessions.add(session_id)
+        asyncio.create_task(self.__deliver_result(_session, session))
+        result = "Message sent to session"
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps({"result": result}))],
         )
