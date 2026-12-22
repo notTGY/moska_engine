@@ -19,7 +19,7 @@ class BaseSession:
         self.history = deepcopy(initial_history)
         self.__messages = self.history.copy()
         self._inbox: asyncio.Queue = asyncio.Queue()
-        self.end_event = asyncio.Event()
+        self.ready = asyncio.Event()
 
         def default_callback(*values: Any, **kwargs: Any) -> None:
             raise NotImplementedError("callback must be set")
@@ -63,7 +63,7 @@ class BaseSession:
         __has_tool_results = False
         while True:
             if self._inbox.empty() and not __has_tool_results:
-                self.end_event.set()
+                self.ready.set()
                 self.history = self.__messages
                 self.__messages = []
 

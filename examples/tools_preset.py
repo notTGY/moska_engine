@@ -38,8 +38,8 @@ async def main():
             },
         )
 
-        await session.end_event.wait()
-        session.end_event.clear()
+        await session.ready.wait()
+        session.ready.clear()
 
         worker.close()
 

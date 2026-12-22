@@ -175,8 +175,8 @@ class DecomposerWorker(BaseWorker):
             raise ValueError(f"Unknown session id: {session_id}")
         session = _session.subsessions[session_id]
         session.prompt({"role": "user", "content": prompt})
-        await session.end_event.wait()
-        session.end_event.clear()
+        await session.ready.wait()
+        session.ready.clear()
         result = session.history[-1]["content"]
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps({"result": result}))],

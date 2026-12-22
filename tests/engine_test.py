@@ -65,8 +65,8 @@ async def _run_engine_example():
         prompt=TOKYO_PROMPT,
     )
 
-    await session.end_event.wait()
-    session.end_event.clear()
+    await session.ready.wait()
+    session.ready.clear()
 
     assert invoke_calls == [[SYSTEM_MESSAGE, PARIS_PROMPT, TOKYO_PROMPT]]
     assert updates == [
