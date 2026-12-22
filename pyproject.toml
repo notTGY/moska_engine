@@ -3,6 +3,9 @@ name = "moska"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "ddgs>=9.16.1",
+    "httpx2>=2.18.1",
+    "jsonschema>=4.26.0",
     "mcp>=2.4.0",
     "openai>=3.73.0",
 ]
