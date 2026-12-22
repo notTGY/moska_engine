@@ -31,7 +31,7 @@ class SessionWithMCP(BaseSession):
         self.client_parameters = client_parameters or ClientParameters()
 
     async def invoke(self, messages: list[dict]):
-        tools = self.tools
+        tools = self.tools.copy()
         if self.mcpClient is not None:
             tools_response = await self.mcpClient.list_tools()
             tools.extend(
