@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
-from openai import AsyncOpenAI, ChatCompletion
+from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
@@ -160,7 +160,7 @@ class DecomposerWorker(BaseWorker):
         def cb(x):
             if not "update" in x:
                 return
-            if not x["update"]["session_update"] == "agent_message_chunk":
+            if x["update"]["session_update"] != "agent_message_chunk":
                 return
             session_id = x["session_id"]
             print(f"Callback for agent {agent_id}; session {session_id}", x)
