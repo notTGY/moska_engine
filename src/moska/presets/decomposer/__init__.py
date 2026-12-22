@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
+from moska.presets.worker_with_conc import WorkerWithConc
 
 from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
 
@@ -131,18 +132,20 @@ class DecomposerSession(SessionWithMCP):
             self.end_event.set()
 
 
-class DecomposerWorker(BaseWorker):
+class DecomposerWorker(WorkerWithConc):
     def __init__(
         self,
         client: AsyncOpenAI,
         agents: list[Agent],
+        conc: int,
         client_parameters: ClientParameters | None = None,
     ):
-        super().__init__()
+        super().__init__(conc=conc)
         self.client = client
         self.agents = agents
         self.client_parameters = client_parameters
         self.subsessions = {}
+        self.__delivery_tasks = {}
 
     def callback_for_agent_id(self, agent_id: str):
         def cb(x):
@@ -184,6 +187,7 @@ class DecomposerWorker(BaseWorker):
         content = f"From session {session.session_id}: {result}"
         _session.prompt({"role": "user", "content": content})
         _session.active_subsessions.remove(session.session_id)
+        self.__delivery_tasks.pop(session.session_id)
 
 
     async def send(self, _session: DecomposerSession, tool_input: dict):
@@ -194,7 +198,9 @@ class DecomposerWorker(BaseWorker):
         session = _session.subsessions[session_id]
         session.prompt({"role": "user", "content": prompt})
         _session.active_subsessions.add(session_id)
-        asyncio.create_task(self.__deliver_result(_session, session))
+        if not (session.session_id in self.__delivery_tasks):
+            delivery_task = asyncio.create_task(self.__deliver_result(_session, session))
+            self.__delivery_tasks[session.session_id] = delivery_task
         result = "Message sent to session"
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps({"result": result}))],
@@ -213,6 +219,9 @@ class DecomposerWorker(BaseWorker):
         super().close()
         for agent in self.agents:
             agent.worker.close()
+        for delivery_task in self.__delivery_tasks.values():
+            delivery_task.cancel()
+        self.__delivery_tasks.clear()
 
 
 __all__ = ["Agent", "DecomposerSession", "DecomposerWorker"]

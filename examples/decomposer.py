@@ -35,20 +35,29 @@ async def main():
                     description="A weather agent that can get the weather in a given location",
                 )
             ],
+            conc=1,
             client_parameters=client_parameters,
         )
 
         await worker.initialize(print_cb)
 
-        session = await worker.new_session()
+        session1 = await worker.new_session()
+        session2 = await worker.new_session()
 
         await worker.prompt(
-            session_id=session.session_id,
+            session_id=session1.session_id,
             prompt={"role": "user", "content": "What is the weather in Paris?"},
         )
 
-        await session.end_event.wait()
-        session.end_event.clear()
+        await worker.prompt(
+            session_id=session2.session_id,
+            prompt={"role": "user", "content": "What is the weather in Chicago?"},
+        )
+
+        await session1.end_event.wait()
+        session1.end_event.clear()
+        await session2.end_event.wait()
+        session2.end_event.clear()
 
         worker.close()
 
