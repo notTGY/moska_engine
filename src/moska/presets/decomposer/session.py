@@ -1,5 +1,4 @@
 import json
-import uuid
 from dataclasses import asdict, dataclass
 from types import SimpleNamespace
 
@@ -18,6 +17,21 @@ class Agent:
     worker: BaseWorker
     id: str
     description: str
+
+
+def callback_for_agent_id(agent_id: str):
+    def cb(x):
+        if "session_update" in x and x["session_update"] == "agent_message_chunk":
+            event = x["content"]
+            if event.type == "content.delta":
+                print(f"\033[96m{event.delta}\033[0m", end="", flush=True)
+            elif event.type == "content.done":
+                print()
+                print()
+        elif "update" in x and x["update"]["session_update"] == "tool_results":
+            print("\033[35mTool result:", x["update"]["content"], "\033[0m")
+        else:
+            print("\033[33mFrom worker:", x, "\033[0m")
 
 
 class DecomposerSession(SessionWithMCP):
@@ -43,6 +57,8 @@ class DecomposerSession(SessionWithMCP):
                 ),
             }
         ]
+
+        self.subsessions = {}
 
         self.tools = [
             {
@@ -76,18 +92,34 @@ class DecomposerSession(SessionWithMCP):
             },
         ]
 
+        for agent in agents:
+            agent.worker.initialize(callback_for_agent_id(agent.id))
+
     async def new(self, tool_input: dict):
+        agent_type_id = tool_input["agent_type_id"]
+        if agent_type_id not in self.agents:
+            raise ValueError(f"Unknown agent type id: {agent_type_id}")
+        agent = self.agents[agent_type_id]
+        session = await agent.worker.new_session()
+        self.subsessions[session.session_id] = session
         return CallToolResult(
             content=[
                 TextContent(
-                    type="text", text=json.dumps({"session_id": str(uuid.uuid4())})
+                    type="text", text=json.dumps({"session_id": session.session_id})
                 )
             ],
         )
 
     async def send(self, tool_input: dict):
+        session_id = tool_input["session_id"]
+        prompt = tool_input["prompt"]
+        if session_id not in self.subsessions:
+            raise ValueError(f"Unknown session id: {session_id}")
+        session = self.subsessions[session_id]
+        await session.prompt({"role": "user", "content": prompt})
+        result = "success"
         return CallToolResult(
-            content=[TextContent(type="text", text=json.dumps({"message": "success"}))],
+            content=[TextContent(type="text", text=json.dumps({"result": result}))],
         )
 
     async def execute(self, tool_calls: list[dict]):

@@ -1,12 +1,12 @@
-from .decomposer import DecomposerSession, DecomposerSessionNonStreaming, Agent
+from .decomposer import Agent, DecomposerSession, DecomposerSessionNonStreaming
 from .print_cb import print_cb
 from .session_with_mcp import ClientParameters, SessionWithMCP
 
 __all__ = [
+    "Agent",
     "ClientParameters",
     "DecomposerSession",
     "DecomposerSessionNonStreaming",
     "SessionWithMCP",
-    "Agent",
     "print_cb",
 ]
