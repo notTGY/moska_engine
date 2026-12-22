@@ -1,15 +1,18 @@
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, ChatCompletion
 
 from moska.engine import BaseSession, BaseWorker
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
 
 from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -21,16 +24,7 @@ class Agent:
 
 def callback_for_agent_id(agent_id: str):
     def cb(x):
-        if "session_update" in x and x["session_update"] == "agent_message_chunk":
-            event = x["content"]
-            if event.type == "content.delta":
-                print(f"\033[96m{event.delta}\033[0m", end="", flush=True)
-            elif event.type == "content.done":
-                print()
-                print()
-        elif "update" in x and x["update"]["session_update"] == "tool_results":
-            print("\033[35mTool result:", x["update"]["content"], "\033[0m")
-        else:
+        if isinstance(x["update"]["content"], ChatCompletion):
             print(f"\033[33mCallback for agent {agent_id}", x, "\033[0m")
 
     return cb
@@ -118,6 +112,8 @@ class DecomposerSession(SessionWithMCP):
         session = self.subsessions[session_id]
         session.prompt({"role": "user", "content": prompt})
         result = "success"
+        await session.end_event.wait()
+        session.end_event.clear()
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps({"result": result}))],
         )
@@ -125,23 +121,33 @@ class DecomposerSession(SessionWithMCP):
     async def execute(self, tool_calls: list[dict]):
         results = []
         for tool_call in tool_calls:
-            tool_name = tool_call.function.name
-            tool_input = json.loads(tool_call.function.arguments)
-            if tool_name == "new":
-                result = await self.new(tool_input)
-            elif tool_name == "send":
-                result = await self.send(tool_input)
-            elif self.mcpClient is not None:
-                result = await self.mcpClient.call_tool(tool_name, tool_input)
-            else:
-                raise ValueError(f"Unknown tool name: {tool_name}")
-            results.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tool_call.id,
-                    "content": result.content[0].text,
-                }
-            )
+            try:
+                tool_name = tool_call.function.name
+                tool_input = json.loads(tool_call.function.arguments)
+                if tool_name == "new":
+                    result = await self.new(tool_input)
+                elif tool_name == "send":
+                    result = await self.send(tool_input)
+                elif self.mcpClient is not None:
+                    result = await self.mcpClient.call_tool(tool_name, tool_input)
+                else:
+                    raise ValueError(f"Unknown tool name: {tool_name}")
+                results.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": result.content[0].text,
+                    }
+                )
+            except Exception as e:
+                logger.exception("Error executing tool call", exc_info=e)
+                results.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tool_call.id,
+                        "content": str(e),
+                    }
+                )
         return results
 
 
