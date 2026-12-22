@@ -3,63 +3,29 @@ import asyncio
 from mcp import Client as MCPClient
 from openai import AsyncOpenAI
 
-from moska.engine import BaseSession, BaseWorker
 from moska.mcp import weather_mcp
 from moska.presets import (
     Agent,
     ClientParameters,
-    DecomposerSession,
-    SessionWithMCP,
+    DecomposerWorker,
+    WorkerWithMCP,
     print_cb,
 )
 
 
-class WeatherWorker(BaseWorker):
-    def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
-        super().__init__()
-        self.client = client
-        self.mcpClient = mcpClient
-
-    def create_session(self) -> BaseSession:
-        client_parameters = ClientParameters(
-            model="occ-4b",
-            temperature=0.7,
-            top_p=0.8,
-            presence_penalty=1.5,
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-        )
-        return SessionWithMCP(
-            self.client,
-            self.mcpClient,
-            client_parameters=client_parameters,
-        )
-
-
-class DecomposerWorker(BaseWorker):
-    def __init__(self, client: AsyncOpenAI, agents: list[Agent]):
-        super().__init__()
-        self.client = client
-        self.agents = agents
-
-    def create_session(self) -> BaseSession:
-        client_parameters = ClientParameters(
-            model="occ-4b",
-            temperature=0.7,
-            top_p=0.8,
-            presence_penalty=1.5,
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-        )
-        return DecomposerSession(
-            self.client,
-            agents=self.agents,
-            client_parameters=client_parameters,
-        )
-
-
 async def main():
     client = AsyncOpenAI()
-    async with MCPClient(weather_mcp) as mcpClient:
-        weather_worker = WeatherWorker(client, mcpClient)
+    client_parameters = ClientParameters(
+        model="occ-4b",
+        temperature=0.7,
+        top_p=0.8,
+        presence_penalty=1.5,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+    )
+    async with MCPClient(weather_mcp) as weather_mcp_client:
+        weather_worker = WorkerWithMCP(
+            client, weather_mcp_client, client_parameters=client_parameters
+        )
         worker = DecomposerWorker(
             client,
             agents=[
@@ -69,6 +35,7 @@ async def main():
                     description="A weather agent that can get the weather in a given location",
                 )
             ],
+            client_parameters=client_parameters,
         )
 
         await worker.initialize(print_cb)

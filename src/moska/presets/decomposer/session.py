@@ -1,12 +1,11 @@
 import json
-from dataclasses import asdict, dataclass
-from types import SimpleNamespace
+from dataclasses import dataclass
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
-from moska.engine import BaseWorker
+from moska.engine import BaseSession, BaseWorker
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
 
 from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
@@ -31,7 +30,9 @@ def callback_for_agent_id(agent_id: str):
         elif "update" in x and x["update"]["session_update"] == "tool_results":
             print("\033[35mTool result:", x["update"]["content"], "\033[0m")
         else:
-            print("\033[33mFrom worker:", x, "\033[0m")
+            print(f"\033[33mCallback for agent {agent_id}", x, "\033[0m")
+
+    return cb
 
 
 class DecomposerSession(SessionWithMCP):
@@ -97,9 +98,9 @@ class DecomposerSession(SessionWithMCP):
 
     async def new(self, tool_input: dict):
         agent_type_id = tool_input["agent_type_id"]
-        if agent_type_id not in self.agents:
+        agent = next(agent for agent in self.agents if agent.id == agent_type_id)
+        if agent is None:
             raise ValueError(f"Unknown agent type id: {agent_type_id}")
-        agent = self.agents[agent_type_id]
         session = await agent.worker.new_session()
         self.subsessions[session.session_id] = session
         return CallToolResult(
@@ -145,25 +146,21 @@ class DecomposerSession(SessionWithMCP):
         return results
 
 
-class DecomposerSessionNonStreaming(DecomposerSession):
-    async def invoke(self, messages: list[dict]):
-        completion = await self.client.chat.completions.create(
-            messages=messages,
-            tools=self.tools,
-            **asdict(self.client_parameters),
+class DecomposerWorker(BaseWorker):
+    def __init__(
+        self,
+        client: AsyncOpenAI,
+        agents: list[Agent],
+        client_parameters: ClientParameters | None = None,
+    ):
+        super().__init__()
+        self.client = client
+        self.agents = agents
+        self.client_parameters = client_parameters
+
+    def create_session(self) -> BaseSession:
+        return DecomposerSession(
+            self.client,
+            agents=self.agents,
+            client_parameters=self.client_parameters,
         )
-        content = completion.choices[0].message.content
-        if content:
-            self.cb(
-                {
-                    "session_update": "agent_message_chunk",
-                    "content": SimpleNamespace(type="content.delta", delta=content),
-                }
-            )
-        self.cb(
-            {
-                "session_update": "agent_message_chunk",
-                "content": SimpleNamespace(type="content.done", content=content),
-            }
-        )
-        return completion

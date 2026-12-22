@@ -3,36 +3,23 @@ import asyncio
 from mcp import Client as MCPClient
 from openai import AsyncOpenAI
 
-from moska.engine import BaseSession, BaseWorker
 from moska.mcp import weather_mcp
-from moska.presets import ClientParameters, SessionWithMCP, print_cb
-
-
-class Worker(BaseWorker):
-    def __init__(self, client: AsyncOpenAI, mcpClient: MCPClient):
-        super().__init__()
-        self.client = client
-        self.mcpClient = mcpClient
-
-    def create_session(self) -> BaseSession:
-        client_parameters = ClientParameters(
-            model="occ-4b",
-            temperature=0.7,
-            top_p=0.8,
-            presence_penalty=1.5,
-            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-        )
-        return SessionWithMCP(
-            self.client,
-            self.mcpClient,
-            client_parameters=client_parameters,
-        )
+from moska.presets import ClientParameters, WorkerWithMCP, print_cb
 
 
 async def main():
     client = AsyncOpenAI()
-    async with MCPClient(weather_mcp) as mcpClient:
-        worker = Worker(client, mcpClient)
+    client_parameters = ClientParameters(
+        model="occ-4b",
+        temperature=0.7,
+        top_p=0.8,
+        presence_penalty=1.5,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+    )
+    async with MCPClient(weather_mcp) as weather_mcp_client:
+        worker = WorkerWithMCP(
+            client, weather_mcp_client, client_parameters=client_parameters
+        )
 
         await worker.initialize(print_cb)
 
