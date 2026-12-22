@@ -299,7 +299,9 @@ class SearchSession(BaseSession):
             self._last_tool_call = key
             self._tool_repeat_count = 1
         if self._tool_repeat_count >= self.loop_repeat_limit:
-            return json.dumps({"error": "loop_detected", "rejected": True}), "loop_detected"
+            return json.dumps(
+                {"error": "loop_detected", "rejected": True}
+            ), "loop_detected"
         content = await self._run_tool(name, arguments)
         if name == "finish" and json.loads(content).get("success"):
             return content, "completed"

@@ -78,12 +78,14 @@ def _plain_to_lines(text: str) -> list[str]:
 def _absolute_http_url(url: str | None) -> str | None:
     if not url:
         return None
-    if url.startswith("http://") or url.startswith("https://"):
+    if url.startswith(("http://", "https://")):
         return url
     return None
 
 
-def _collect_hits(raw_hits: list[dict], results: list[dict], seen: set[str], limit: int) -> None:
+def _collect_hits(
+    raw_hits: list[dict], results: list[dict], seen: set[str], limit: int
+) -> None:
     for hit in raw_hits:
         url = _absolute_http_url(hit.get("href") or hit.get("url"))
         if url is None or url in seen:
@@ -162,9 +164,7 @@ class DuckDuckGoBackend:
     async def search(self, query: str, limit: int) -> list[dict]:
         hits: list[dict] = []
         if "duckduckgo" in self._backends:
-            hits = await asyncio.to_thread(
-                _search_sync, query, limit, ("duckduckgo",)
-            )
+            hits = await asyncio.to_thread(_search_sync, query, limit, ("duckduckgo",))
             if not hits:
                 self._backends = [
                     backend for backend in self._backends if backend != "duckduckgo"
@@ -174,11 +174,7 @@ class DuckDuckGoBackend:
                 _search_sync,
                 query,
                 limit,
-                tuple(
-                    backend
-                    for backend in self._backends
-                    if backend != "duckduckgo"
-                ),
+                tuple(backend for backend in self._backends if backend != "duckduckgo"),
             )
             hits = _merge_hits(hits, extra, limit)
         if len(hits) < limit:
