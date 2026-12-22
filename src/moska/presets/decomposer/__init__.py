@@ -130,6 +130,10 @@ class DecomposerSession(SessionWithMCP):
         
         if len(self.active_subsessions) == 0:
             self.end_event.set()
+    
+    def prompt(self, prompt: Any):
+        super().prompt(prompt)
+        self.end_event.clear()
 
 
 class DecomposerWorker(WorkerWithConc):
@@ -214,6 +218,13 @@ class DecomposerWorker(WorkerWithConc):
             agents=self.agents,
             client_parameters=self.client_parameters,
         )
+    
+    async def _watch_session(self, session: BaseSession):
+        await session.end_event.wait()
+        session.end_event.clear()
+        session.end_event.set()
+        self._watch_tasks.pop(session.session_id)
+        self._semaphore.release()
 
     def close(self):
         super().close()
