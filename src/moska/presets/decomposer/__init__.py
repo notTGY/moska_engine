@@ -36,7 +36,9 @@ class DecomposerSession(SessionWithMCP):
         client_parameters: ClientParameters | None = None,
     ):
         super().__init__(
-            client=client, mcpClient=mcpClient, client_parameters=client_parameters,
+            client=client,
+            mcpClient=mcpClient,
+            client_parameters=client_parameters,
         )
         self.agents = agents
         self.new = new
