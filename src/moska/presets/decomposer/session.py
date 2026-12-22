@@ -1,6 +1,6 @@
 import json
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from types import SimpleNamespace
 
 from mcp import Client as MCPClient
@@ -8,7 +8,8 @@ from mcp.types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
-from .prompts import SYSTEM_PROMPT, NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION
+
+from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
 
 
 class DecomposerSession(SessionWithMCP):

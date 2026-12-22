@@ -1,12 +1,11 @@
 import asyncio
 
-from openai import AsyncOpenAI
 from mcp import Client as MCPClient
-
+from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
-from moska.presets import DecomposerSession, ClientParameters, print_cb
 from moska.mcp.weather import mcp
+from moska.presets import ClientParameters, DecomposerSession, print_cb
 
 
 class Worker(BaseWorker):

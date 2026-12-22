@@ -5,7 +5,7 @@ from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
 from moska.mcp.weather import mcp
-from moska.presets import SessionWithMCP, ClientParameters, print_cb
+from moska.presets import ClientParameters, SessionWithMCP, print_cb
 
 
 class Worker(BaseWorker):

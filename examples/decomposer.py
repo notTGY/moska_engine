@@ -4,9 +4,8 @@ from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
 from moska.presets import (
-    DecomposerSession,
-    DecomposerSessionNonStreaming,
     ClientParameters,
+    DecomposerSession,
     print_cb,
 )
 
