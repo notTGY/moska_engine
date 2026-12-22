@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
 from .prompts import SYSTEM_PROMPT, NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION
 
+
 class DecomposerSession(SessionWithMCP):
     def __init__(
         self,
@@ -17,16 +18,31 @@ class DecomposerSession(SessionWithMCP):
         mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
     ):
-        super().__init__(client=client, mcpClient=mcpClient, client_parameters=client_parameters)
+        super().__init__(
+            client=client, mcpClient=mcpClient, client_parameters=client_parameters
+        )
         agent_types = [
-            SimpleNamespace(id="weather", description="A weather agent that can get the weather in a given location"),
-            SimpleNamespace(id="calculator", description="A calculator agent that can perform calculations"),
+            SimpleNamespace(
+                id="weather",
+                description="A weather agent that can get the weather in a given location",
+            ),
+            SimpleNamespace(
+                id="calculator",
+                description="A calculator agent that can perform calculations",
+            ),
         ]
         available_agent_types = [
             f"| {agent_type.id} | {agent_type.description} |"
             for agent_type in agent_types
         ]
-        self.history = [{"role": "system", "content": SYSTEM_PROMPT.format(available_agent_types=available_agent_types)}]
+        self.history = [
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT.format(
+                    available_agent_types=available_agent_types
+                ),
+            }
+        ]
 
         self.tools = [
             {
@@ -59,12 +75,16 @@ class DecomposerSession(SessionWithMCP):
                 },
             },
         ]
-    
+
     async def new(self, tool_input: dict):
         return CallToolResult(
-            content=[TextContent(type="text", text=json.dumps({"session_id": str(uuid.uuid4())}))],
+            content=[
+                TextContent(
+                    type="text", text=json.dumps({"session_id": str(uuid.uuid4())})
+                )
+            ],
         )
-    
+
     async def send(self, tool_input: dict):
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps({"message": "success"}))],

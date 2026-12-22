@@ -33,17 +33,19 @@ class SessionWithMCP(BaseSession):
         tools = self.tools
         if self.mcpClient is not None:
             tools_response = await self.mcpClient.list_tools()
-            tools.extend([
-                {
-                    "type": "function",
-                    "function": {
-                        "name": tool.name,
-                        "description": tool.description or tool.name,
-                        "parameters": tool.input_schema,
-                    },
-                }
-                for tool in tools_response.tools
-            ])
+            tools.extend(
+                [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": tool.name,
+                            "description": tool.description or tool.name,
+                            "parameters": tool.input_schema,
+                        },
+                    }
+                    for tool in tools_response.tools
+                ]
+            )
 
         async with self.client.chat.completions.stream(
             messages=messages,

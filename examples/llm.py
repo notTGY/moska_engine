@@ -6,7 +6,6 @@ from moska.engine import BaseSession, BaseWorker
 from moska.presets import print_cb
 
 
-
 class Session(BaseSession):
     def __init__(self, client: AsyncOpenAI):
         super().__init__()

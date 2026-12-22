@@ -3,7 +3,12 @@ import asyncio
 from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
-from moska.presets import DecomposerSession, DecomposerSessionNonStreaming, ClientParameters, print_cb
+from moska.presets import (
+    DecomposerSession,
+    DecomposerSessionNonStreaming,
+    ClientParameters,
+    print_cb,
+)
 
 
 class Worker(BaseWorker):

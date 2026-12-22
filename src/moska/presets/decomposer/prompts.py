@@ -128,4 +128,3 @@ You can run different agents simultaneously and without waiting for unrelated ag
 You can run an agent only if it has no active run and either has never run or its last run summary had status `"responded"`. If its last run summary had status `"error"`, `"timeout"`, or `"interrupted"`, you cannot run it again.
 
 Agents retain their conversation history with you across runs but do not automatically receive your conversation with the user or with other agents."""
-
