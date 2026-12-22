@@ -2,25 +2,22 @@ import json
 import uuid
 from dataclasses import asdict, dataclass
 from types import SimpleNamespace
-from typing import Any
 
+from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
-from moska.engine import BaseSession
-from moska.presets.session_with_mcp import ClientParameters
+from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
 from .prompts import SYSTEM_PROMPT, NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION
 
-class DecomposerSession(BaseSession):
+class DecomposerSession(SessionWithMCP):
     def __init__(
         self,
         client: AsyncOpenAI,
+        mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
     ):
-        super().__init__()
-        self.client = client
-        self.client_parameters = client_parameters or ClientParameters()
-
+        super().__init__(client=client, mcpClient=mcpClient, client_parameters=client_parameters)
         agent_types = [
             SimpleNamespace(id="weather", description="A weather agent that can get the weather in a given location"),
             SimpleNamespace(id="calculator", description="A calculator agent that can perform calculations"),
@@ -62,19 +59,6 @@ class DecomposerSession(BaseSession):
                 },
             },
         ]
-
-    async def invoke(self, messages: list[dict]):
-        tools = self.tools
-
-        async with self.client.chat.completions.stream(
-            messages=messages,
-            tools=tools,
-            **asdict(self.client_parameters),
-        ) as stream:
-            async for event in stream:
-                self.cb({"session_update": "agent_message_chunk", "content": event})
-            return await stream.get_final_completion()
-
     
     async def new(self, tool_input: dict):
         return CallToolResult(
@@ -95,6 +79,8 @@ class DecomposerSession(BaseSession):
                 result = await self.new(tool_input)
             elif tool_name == "send":
                 result = await self.send(tool_input)
+            elif self.mcpClient is not None:
+                result = await self.mcpClient.call_tool(tool_name, tool_input)
             else:
                 raise ValueError(f"Unknown tool name: {tool_name}")
             results.append(
