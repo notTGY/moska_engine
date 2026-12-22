@@ -153,21 +153,10 @@ class DecomposerWorker(WorkerWithConc):
         self.subsessions = {}
         self.__delivery_tasks = {}
 
-    def callback_for_agent_id(self, agent_id: str):
-        def cb(x):
-            if not "update" in x:
-                return
-            if x["update"]["session_update"] != "agent_message_chunk":
-                return
-            session_id = x["session_id"]
-            print(f"Callback for agent {agent_id}; session {session_id}", x)
-
-        return cb
-
     async def initialize(self, cb: Callable[[dict], None]):
         res = await super().initialize(cb)
         for agent in self.agents:
-            await agent.worker.initialize(self.callback_for_agent_id(agent.id))
+            await agent.worker.initialize(lambda x: None)
         return res
 
     async def new(self, _session: DecomposerSession, tool_input: dict):
