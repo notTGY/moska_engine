@@ -4,7 +4,7 @@ from mcp import Client as MCPClient
 from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
-from moska.mcp.weather import mcp
+from moska.mcp import weather_mcp
 from moska.presets import ClientParameters, SessionWithMCP, print_cb
 
 
@@ -31,7 +31,7 @@ class Worker(BaseWorker):
 
 async def main():
     client = AsyncOpenAI()
-    async with MCPClient(mcp) as mcpClient:
+    async with MCPClient(weather_mcp) as mcpClient:
         worker = Worker(client, mcpClient)
 
         await worker.initialize(print_cb)

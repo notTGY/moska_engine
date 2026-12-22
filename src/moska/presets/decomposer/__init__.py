@@ -1,3 +1,3 @@
-from .session import DecomposerSession, DecomposerSessionNonStreaming
+from .session import DecomposerSession, DecomposerSessionNonStreaming, Agent
 
-__all__ = ["DecomposerSession", "DecomposerSessionNonStreaming"]
+__all__ = ["DecomposerSession", "DecomposerSessionNonStreaming", "Agent"]
