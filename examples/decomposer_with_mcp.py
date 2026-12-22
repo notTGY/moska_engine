@@ -24,7 +24,8 @@ class Worker(BaseWorker):
         )
         return DecomposerSession(
             self.client,
-            self.mcpClient,
+            agents=[],
+            mcpClient=self.mcpClient,
             client_parameters=client_parameters,
         )
 

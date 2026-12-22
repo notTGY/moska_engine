@@ -2,39 +2,40 @@ import json
 import uuid
 from dataclasses import asdict
 from types import SimpleNamespace
+from typing import Any
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
+from moska.engine import BaseWorker
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
 
 from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
+
+@dataclass
+class Agent:
+    worker: BaseWorker
+    id: str
+    description: str
 
 
 class DecomposerSession(SessionWithMCP):
     def __init__(
         self,
         client: AsyncOpenAI,
+        agents: list[Agent],
         mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
     ):
         super().__init__(
             client=client, mcpClient=mcpClient, client_parameters=client_parameters
         )
-        agent_types = [
-            SimpleNamespace(
-                id="weather",
-                description="A weather agent that can get the weather in a given location",
-            ),
-            SimpleNamespace(
-                id="calculator",
-                description="A calculator agent that can perform calculations",
-            ),
-        ]
+        self.agents = agents
+
         available_agent_types = [
-            f"| {agent_type.id} | {agent_type.description} |"
-            for agent_type in agent_types
+            f"| {agent.id} | {agent.description} |"
+            for agent in agents
         ]
         self.history = [
             {

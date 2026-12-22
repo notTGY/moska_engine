@@ -25,6 +25,7 @@ class Worker(BaseWorker):
         )
         return DecomposerSession(
             self.client,
+            agents=[],
             client_parameters=client_parameters,
         )
 
