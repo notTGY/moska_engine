@@ -127,8 +127,8 @@ class DecomposerSession(SessionWithMCP):
 
         return results
 
-    def on_ready(self):
-        super().on_ready()
+    def _on_ready(self):
+        super()._on_ready()
 
         if len(self.active_subsessions) == 0:
             self.end_event.set()

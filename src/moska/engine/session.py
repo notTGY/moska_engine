@@ -41,7 +41,7 @@ class BaseSession:
         self.ready.clear()
         self._inbox.put_nowait(prompt)
         if self.__task is None:
-            self.__task = asyncio.create_task(self.__agent_loop())
+            self.__task = asyncio.create_task(self._agent_loop())
 
     def close(self):
         if self.__task:
@@ -62,14 +62,14 @@ class BaseSession:
         except Exception:
             logger.exception("Error in callback for session %s", self.session_id)
 
-    def on_ready(self):
+    def _on_ready(self):
         self.ready.set()
 
-    async def __agent_loop(self):
+    async def _agent_loop(self):
         __has_tool_results = False
         while True:
             if self._inbox.empty() and not __has_tool_results:
-                self.on_ready()
+                self._on_ready()
                 self.history = self.__messages
                 self.__messages = []
 
@@ -113,7 +113,7 @@ class BaseSession:
                 if self.max_turns is not None and self.__turn_count >= self.max_turns:
                     self.history = self.__messages
                     self.__messages = []
-                    self.on_ready()
+                    self._on_ready()
                     await self._emit(
                         {
                             "session_update": "error",
