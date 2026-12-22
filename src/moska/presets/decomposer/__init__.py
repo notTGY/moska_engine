@@ -1,3 +1,174 @@
-from .session import Agent, DecomposerSession, DecomposerWorker
+import json
+from dataclasses import dataclass
+from collections.abc import Callable
+
+from mcp import Client as MCPClient
+from mcp.types import CallToolResult, TextContent
+from openai import AsyncOpenAI
+
+from moska.engine import BaseSession, BaseWorker
+from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
+
+from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
+
+
+@dataclass
+class Agent:
+    worker: BaseWorker
+    id: str
+    description: str
+
+
+def callback_for_agent_id(agent_id: str):
+    def cb(x):
+        if "session_update" in x and x["session_update"] == "agent_message_chunk":
+            event = x["content"]
+            if event.type == "content.delta":
+                print(f"\033[96m{event.delta}\033[0m", end="", flush=True)
+            elif event.type == "content.done":
+                print()
+                print()
+        elif "update" in x and x["update"]["session_update"] == "tool_results":
+            print("\033[35mTool result:", x["update"]["content"], "\033[0m")
+        else:
+            print(f"\033[33mCallback for agent {agent_id}", x, "\033[0m")
+
+    return cb
+
+
+class DecomposerSession(SessionWithMCP):
+    def __init__(
+        self,
+        client: AsyncOpenAI,
+        agents: list[Agent],
+        mcpClient: MCPClient | None = None,
+        client_parameters: ClientParameters | None = None,
+    ):
+        super().__init__(
+            client=client, mcpClient=mcpClient, client_parameters=client_parameters
+        )
+        self.agents = agents
+
+        self.history = [
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT.format(
+                    available_agent_types=[
+                        f"| {agent.id} | {agent.description} |" for agent in agents
+                    ]
+                ),
+            }
+        ]
+
+        self.subsessions = {}
+
+        self.tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "new",
+                    "description": NEW_TOOL_DESCRIPTION,
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "agent_type_id": {"type": "string"},
+                        },
+                        "required": ["agent_type_id"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "send",
+                    "description": SEND_TOOL_DESCRIPTION,
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "session_id": {"type": "string"},
+                            "prompt": {"type": "string"},
+                        },
+                        "required": ["session_id", "prompt"],
+                    },
+                },
+            },
+        ]
+
+    async def new(self, tool_input: dict):
+        agent_type_id = tool_input["agent_type_id"]
+        try:
+            agent = next(agent for agent in self.agents if agent.id == agent_type_id)
+        except StopIteration:
+            raise ValueError(f"Unknown agent type id: {agent_type_id}")
+        session = await agent.worker.new_session()
+        self.subsessions[session.session_id] = session
+        return CallToolResult(
+            content=[
+                TextContent(
+                    type="text", text=json.dumps({"session_id": session.session_id})
+                )
+            ],
+        )
+
+    async def send(self, tool_input: dict):
+        session_id = tool_input["session_id"]
+        prompt = tool_input["prompt"]
+        if session_id not in self.subsessions:
+            raise ValueError(f"Unknown session id: {session_id}")
+        session = self.subsessions[session_id]
+        session.prompt({"role": "user", "content": prompt})
+        result = "success"
+        return CallToolResult(
+            content=[TextContent(type="text", text=json.dumps({"result": result}))],
+        )
+
+    async def execute(self, tool_calls: list[dict]):
+        results = []
+        for tool_call in tool_calls:
+            tool_name = tool_call.function.name
+            tool_input = json.loads(tool_call.function.arguments)
+            if tool_name == "new":
+                result = await self.new(tool_input)
+            elif tool_name == "send":
+                result = await self.send(tool_input)
+            elif self.mcpClient is not None:
+                result = await self.mcpClient.call_tool(tool_name, tool_input)
+            else:
+                raise ValueError(f"Unknown tool name: {tool_name}")
+            results.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": result.content[0].text,
+                }
+            )
+        return results
+
+
+class DecomposerWorker(BaseWorker):
+    def __init__(
+        self,
+        client: AsyncOpenAI,
+        agents: list[Agent],
+        client_parameters: ClientParameters | None = None,
+    ):
+        super().__init__()
+        self.client = client
+        self.agents = agents
+        self.client_parameters = client_parameters
+    
+    async def initialize(self, cb: Callable[[dict], None]):
+        res = await super().initialize(cb)
+        for agent in self.agents:
+            await agent.worker.initialize(callback_for_agent_id(agent.id))
+        return res
+
+    def create_session(self) -> BaseSession:
+        return DecomposerSession(
+            self.client,
+            agents=self.agents,
+            client_parameters=self.client_parameters,
+        )
+
 
 __all__ = ["Agent", "DecomposerSession", "DecomposerWorker"]

@@ -31,7 +31,7 @@ class BaseWorker:
         self.__running = False
         self.cb = default_callback
 
-    async def initialize(self, cb: Callable):
+    async def initialize(self, cb: Callable[[dict], None]):
         if self.__running:
             raise WorkerAlreadyRunningError()
         self.__running = True
