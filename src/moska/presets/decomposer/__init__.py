@@ -94,7 +94,6 @@ class DecomposerSession(SessionWithMCP):
         super().close()
         for session in self.subsessions.values():
             session.close()
-        self.subsessions.clear()
 
     async def execute(self, tool_calls: list[dict]):
         results = []

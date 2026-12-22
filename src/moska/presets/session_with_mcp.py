@@ -15,6 +15,7 @@ class ClientParameters:
     temperature: float | None = None
     top_p: float | None = None
     presence_penalty: float | None = None
+    max_tokens: int | None = None
     extra_body: dict[str, Any] | None = None
 
 
