@@ -137,7 +137,7 @@ class DecomposerWorker(WorkerWithConc):
         self,
         client: AsyncOpenAI,
         agents: list[Agent],
-        conc: int,
+        conc: int | None = None,
         client_parameters: ClientParameters | None = None,
     ):
         super().__init__(conc=conc)

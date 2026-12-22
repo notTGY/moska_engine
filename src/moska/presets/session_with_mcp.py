@@ -6,6 +6,7 @@ from mcp import Client as MCPClient
 from openai import AsyncOpenAI
 
 from moska.engine import BaseSession, BaseWorker
+from moska.presets.worker_with_conc import WorkerWithConc
 
 
 @dataclass
@@ -72,14 +73,15 @@ class SessionWithMCP(BaseSession):
         return results
 
 
-class WorkerWithMCP(BaseWorker):
+class WorkerWithMCP(WorkerWithConc):
     def __init__(
         self,
         client: AsyncOpenAI,
         mcpClient: MCPClient,
         client_parameters: ClientParameters | None = None,
+        conc: int | None = None,
     ):
-        super().__init__()
+        super().__init__(conc=conc)
         self.client = client
         self.mcpClient = mcpClient
         self.client_parameters = client_parameters
