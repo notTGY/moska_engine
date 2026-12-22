@@ -11,3 +11,5 @@ def print_cb(x):
             print("\033[35mTool result:", x["update"]["content"], "\033[0m")
         elif x["update"]["session_update"] == "agent_message_chunk":
             print("\033[33mFrom worker:", x, "\033[0m")
+        elif x["update"]["session_update"] == "error":
+            print("\033[31mError:", x["update"]["content"], "\033[0m")
