@@ -9,7 +9,7 @@ __all__ = [
     "DecomposerSession",
     "DecomposerWorker",
     "SessionWithMCP",
-    "WorkerWithMCP",
     "WorkerWithConc",
+    "WorkerWithMCP",
     "print_cb",
 ]

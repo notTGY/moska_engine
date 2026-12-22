@@ -2,8 +2,8 @@ import asyncio
 
 from openai import AsyncOpenAI
 
-from moska.engine import BaseSession, BaseWorker
-from moska.presets import print_cb, WorkerWithConc
+from moska.engine import BaseSession
+from moska.presets import WorkerWithConc, print_cb
 
 
 class Session(BaseSession):

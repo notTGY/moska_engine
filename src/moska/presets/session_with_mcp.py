@@ -5,7 +5,7 @@ from typing import Any
 from mcp import Client as MCPClient
 from openai import AsyncOpenAI
 
-from moska.engine import BaseSession, BaseWorker
+from moska.engine import BaseSession
 from moska.presets.worker_with_conc import WorkerWithConc
 
 

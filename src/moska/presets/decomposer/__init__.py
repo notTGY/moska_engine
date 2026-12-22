@@ -1,8 +1,9 @@
+import asyncio
 import json
 import logging
-import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
@@ -124,16 +125,16 @@ class DecomposerSession(SessionWithMCP):
                 )
 
         return results
-    
+
     def on_ready(self):
         super().on_ready()
-        
+
         if len(self.active_subsessions) == 0:
             self.end_event.set()
-    
+
     def prompt(self, prompt: Any):
-        super().prompt(prompt)
         self.end_event.clear()
+        super().prompt(prompt)
 
 
 class DecomposerWorker(WorkerWithConc):
@@ -183,7 +184,7 @@ class DecomposerWorker(WorkerWithConc):
                 )
             ],
         )
-    
+
     async def __deliver_result(self, _session: DecomposerSession, session: BaseSession):
         await session.ready.wait()
         session.ready.clear()
@@ -192,7 +193,6 @@ class DecomposerWorker(WorkerWithConc):
         _session.prompt({"role": "user", "content": content})
         _session.active_subsessions.remove(session.session_id)
         self.__delivery_tasks.pop(session.session_id)
-
 
     async def send(self, _session: DecomposerSession, tool_input: dict):
         session_id = tool_input["session_id"]
@@ -203,7 +203,9 @@ class DecomposerWorker(WorkerWithConc):
         session.prompt({"role": "user", "content": prompt})
         _session.active_subsessions.add(session_id)
         if not (session.session_id in self.__delivery_tasks):
-            delivery_task = asyncio.create_task(self.__deliver_result(_session, session))
+            delivery_task = asyncio.create_task(
+                self.__deliver_result(_session, session)
+            )
             self.__delivery_tasks[session.session_id] = delivery_task
         result = "Message sent to session"
         return CallToolResult(
@@ -218,7 +220,7 @@ class DecomposerWorker(WorkerWithConc):
             agents=self.agents,
             client_parameters=self.client_parameters,
         )
-    
+
     async def _watch_session(self, session: BaseSession):
         await session.end_event.wait()
         session.end_event.clear()
