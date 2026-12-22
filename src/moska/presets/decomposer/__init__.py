@@ -92,6 +92,7 @@ class DecomposerSession(SessionWithMCP):
     async def execute(self, tool_calls: list[dict]):
         results = []
         for tool_call in tool_calls:
+            result_content = None
             try:
                 tool_name = tool_call.function.name
                 tool_input = json.loads(tool_call.function.arguments)
@@ -103,22 +104,21 @@ class DecomposerSession(SessionWithMCP):
                     result = await self.mcpClient.call_tool(tool_name, tool_input)
                 else:
                     raise ValueError(f"Unknown tool name: {tool_name}")
-                results.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_call.id,
-                        "content": result.content[0].text,
-                    }
-                )
+                result_content = result.content[0].text
+            except ValueError as e:
+                result_content = str(e)
             except Exception as e:
                 logger.exception("Error executing tool call", exc_info=e)
+                result_content = str(e)
+            finally:
                 results.append(
                     {
                         "role": "tool",
                         "tool_call_id": tool_call.id,
-                        "content": str(e),
+                        "content": result_content,
                     }
                 )
+
         return results
 
 
