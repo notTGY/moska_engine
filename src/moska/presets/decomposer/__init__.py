@@ -34,10 +34,9 @@ class DecomposerSession(SessionWithMCP):
         send: Callable[[dict], dict],
         mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
-        max_turns: int | None = None,
     ):
         super().__init__(
-            client=client, mcpClient=mcpClient, client_parameters=client_parameters, max_turns=max_turns,
+            client=client, mcpClient=mcpClient, client_parameters=client_parameters,
         )
         self.agents = agents
         self.new = new
@@ -145,13 +144,11 @@ class DecomposerWorker(WorkerWithConc):
         agents: list[Agent],
         conc: int | None = None,
         client_parameters: ClientParameters | None = None,
-        max_turns: int | None = None,
     ):
         super().__init__(conc=conc)
         self.client = client
         self.agents = agents
         self.client_parameters = client_parameters
-        self.max_turns = max_turns
         self.subsessions = {}
         self.__delivery_tasks = {}
 
@@ -222,7 +219,6 @@ class DecomposerWorker(WorkerWithConc):
             send=self.send,
             agents=self.agents,
             client_parameters=self.client_parameters,
-            max_turns=self.max_turns,
         )
 
     async def _watch_session(self, session: BaseSession):

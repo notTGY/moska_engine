@@ -24,9 +24,8 @@ class SessionWithMCP(BaseSession):
         client: AsyncOpenAI,
         mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
-        max_turns: int | None = None,
     ):
-        super().__init__(max_turns=max_turns)
+        super().__init__()
         self.client = client
         self.mcpClient = mcpClient
         self.client_parameters = client_parameters or ClientParameters()
@@ -81,18 +80,15 @@ class WorkerWithMCP(WorkerWithConc):
         mcpClient: MCPClient,
         client_parameters: ClientParameters | None = None,
         conc: int | None = None,
-        max_turns: int | None = None,
     ):
         super().__init__(conc=conc)
         self.client = client
         self.mcpClient = mcpClient
         self.client_parameters = client_parameters
-        self.max_turns = max_turns
 
     def create_session(self) -> BaseSession:
         return SessionWithMCP(
             self.client,
             self.mcpClient,
             client_parameters=self.client_parameters,
-            max_turns=self.max_turns,
         )

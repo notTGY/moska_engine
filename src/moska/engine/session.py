@@ -12,10 +12,9 @@ initial_tools = []
 
 
 class BaseSession:
-    def __init__(self, max_turns: int | None = None):
+    def __init__(self):
         session_id = str(uuid.uuid4())
         self.session_id = session_id
-        self.max_turns = max_turns
         self.tools = deepcopy(initial_tools)
         self.history = deepcopy(initial_history)
         self._messages = []
@@ -27,7 +26,6 @@ class BaseSession:
 
         self.cb = default_callback
         self.__task = None
-        self.__turn_count = 0
 
     def __str__(self):
         return (
@@ -110,19 +108,6 @@ class BaseSession:
                             "content": tool_results,
                         }
                     )
-                self.__turn_count += 1
-                if self.max_turns is not None and self.__turn_count >= self.max_turns:
-                    self.history = self._messages
-                    self._messages = []
-                    self._on_ready()
-                    await self._emit(
-                        {
-                            "session_update": "error",
-                            "content": {"type": "Turn budget exhausted"},
-                        }
-                    )
-                    self.close()
-                    return
             except Exception as e:
                 await self._emit(
                     {
