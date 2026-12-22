@@ -1,8 +1,7 @@
 import json
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from types import SimpleNamespace
-from typing import Any
 
 from mcp import Client as MCPClient
 from mcp.types import CallToolResult, TextContent
@@ -12,6 +11,7 @@ from moska.engine import BaseWorker
 from moska.presets.session_with_mcp import ClientParameters, SessionWithMCP
 
 from .prompts import NEW_TOOL_DESCRIPTION, SEND_TOOL_DESCRIPTION, SYSTEM_PROMPT
+
 
 @dataclass
 class Agent:
@@ -34,8 +34,7 @@ class DecomposerSession(SessionWithMCP):
         self.agents = agents
 
         available_agent_types = [
-            f"| {agent.id} | {agent.description} |"
-            for agent in agents
+            f"| {agent.id} | {agent.description} |" for agent in agents
         ]
         self.history = [
             {
