@@ -163,23 +163,34 @@ class DuckDuckGoBackend:
 
     async def search(self, query: str, limit: int) -> list[dict]:
         hits: list[dict] = []
-        if "duckduckgo" in self._backends:
-            hits = await asyncio.to_thread(_search_sync, query, limit, ("duckduckgo",))
-            if not hits:
-                self._backends = [
-                    backend for backend in self._backends if backend != "duckduckgo"
-                ]
-        if len(hits) < limit:
-            extra = await asyncio.to_thread(
-                _search_sync,
-                query,
-                limit,
-                tuple(backend for backend in self._backends if backend != "duckduckgo"),
-            )
-            hits = _merge_hits(hits, extra, limit)
-        if len(hits) < limit:
-            wiki = await self._wikipedia_search(query, limit)
-            hits = _merge_hits(hits, wiki, limit)
+        try:
+            if "duckduckgo" in self._backends:
+                hits = await asyncio.to_thread(
+                    _search_sync, query, limit, ("duckduckgo",)
+                )
+                if not hits:
+                    self._backends = [
+                        backend
+                        for backend in self._backends
+                        if backend != "duckduckgo"
+                    ]
+            if len(hits) < limit:
+                extra = await asyncio.to_thread(
+                    _search_sync,
+                    query,
+                    limit,
+                    tuple(
+                        backend
+                        for backend in self._backends
+                        if backend != "duckduckgo"
+                    ),
+                )
+                hits = _merge_hits(hits, extra, limit)
+            if len(hits) < limit:
+                wiki = await self._wikipedia_search(query, limit)
+                hits = _merge_hits(hits, wiki, limit)
+        except (DDGSException, httpx2.HTTPError, OSError):
+            pass
         results = []
         for hit in hits:
             page_id = self._next_id
@@ -251,7 +262,7 @@ class DuckDuckGoBackend:
         try:
             response = await self._client.get(url)
             response.raise_for_status()
-        except Exception as error:
+        except httpx2.HTTPError as error:
             return {
                 "success": False,
                 "error": "fetch_failed",
@@ -278,7 +289,7 @@ class DuckDuckGoBackend:
             )
             response.raise_for_status()
             payload = response.json()
-        except Exception:
+        except (httpx2.HTTPError, ValueError):
             return []
         results = []
         for hit in payload.get("query", {}).get("search", []):
@@ -303,7 +314,7 @@ class DuckDuckGoBackend:
     def _extract_lines(self, url: str) -> list[str] | None:
         try:
             extracted = DDGS(timeout=15).extract(url, fmt="text_plain")
-        except Exception:
+        except DDGSException:
             return None
         content = extracted.get("content")
         if not content:

@@ -319,17 +319,7 @@ class SearchSession(BaseSession):
         return _tool_call_error([{"path": [], "message": "Unknown tool name."}])
 
     async def _search(self, query: str) -> str:
-        try:
-            hits = await self.backend.search(query, 5)
-        except Exception as error:
-            return json.dumps(
-                {
-                    "success": False,
-                    "error": "search_failed",
-                    "message": f"{type(error).__name__}: {error}".strip(": "),
-                },
-                ensure_ascii=False,
-            )
+        hits = await self.backend.search(query, 5)
         self.pages.update({hit["url"]: hit["page_id"] for hit in hits})
         return json.dumps(
             [{key: hit[key] for key in ("url", "title", "snippet")} for hit in hits],
