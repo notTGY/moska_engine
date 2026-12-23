@@ -10,6 +10,11 @@ def print_cb(x):
         if x["update"]["session_update"] == "tool_results":
             print("\033[35mTool result:", x["update"]["content"], "\033[0m")
         elif x["update"]["session_update"] == "agent_message_chunk":
-            print("\033[33mFrom worker:", x, "\033[0m")
+            content = x["update"]["content"]
+            text = getattr(getattr(content, "content", None), "text", None)
+            if text:
+                print(f"\033[96m{text}\033[0m", end="", flush=True)
+            else:
+                print("\033[33mFrom worker:", x, "\033[0m")
         elif x["update"]["session_update"] == "error":
             print("\033[31mError:", x["update"]["content"], "\033[0m")
