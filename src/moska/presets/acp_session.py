@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Any
 
@@ -6,6 +7,8 @@ from acp.schema import AllowedOutcome, RequestPermissionResponse, TextContentBlo
 
 from moska.engine import BaseSession
 from moska.presets.worker_with_conc import WorkerWithConc
+
+logger = logging.getLogger(__name__)
 
 
 class ACPSession(BaseSession):
@@ -28,6 +31,7 @@ class ACPSession(BaseSession):
                 )
                 self.history.append({"role": "assistant", "content": self.text})
             except Exception as e:
+                logger.exception(f"Error in agent loop session {self.acp_session_id}")
                 await self._emit(
                     {
                         "session_update": "error",
