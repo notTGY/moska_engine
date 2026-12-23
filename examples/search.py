@@ -2,7 +2,7 @@ import asyncio
 
 from openai import AsyncOpenAI
 
-from moska.harness.search import DuckDuckGoBackend, SearchWorker
+from moska.harness.search import KeenableBackend, SearchWorker
 from moska.presets import ClientParameters, print_cb
 
 
@@ -10,7 +10,7 @@ async def main():
     client = AsyncOpenAI()
     worker = SearchWorker(
         client,
-        backend=DuckDuckGoBackend(),
+        backend=KeenableBackend(),
         client_parameters=ClientParameters(
             model="occ-4b",
             temperature=1.0,
