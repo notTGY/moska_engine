@@ -9,7 +9,7 @@ from moska.acp import ACPWrapper
 from moska.presets import ACPWorker, Agent, ClientParameters, DecomposerWorker
 
 
-async def main() -> None:
+async def _run() -> None:
     client = AsyncOpenAI()
     client_parameters = ClientParameters(
         model="occ-4b",
@@ -37,8 +37,9 @@ async def main() -> None:
 
 
 def main() -> None:
+    logging.basicConfig(stream=sys.stderr)
+    asyncio.run(_run())
 
 
 if __name__ == "__main__":
-    logging.basicConfig(stream=sys.stderr)
-    asyncio.run(main())
+    main()
