@@ -9,7 +9,7 @@ from moska.acp import ACPWrapper
 from moska.presets import ACPWorker, Agent, ClientParameters, DecomposerWorker
 
 
-def _build_agent() -> ACPWrapper:
+async def _run() -> None:
     client = AsyncOpenAI()
     client_parameters = ClientParameters(
         model="occ-4b",
@@ -29,11 +29,7 @@ def _build_agent() -> ACPWrapper:
         ],
         client_parameters=client_parameters,
     )
-    return ACPWrapper(worker)
-
-
-async def _run() -> None:
-    agent = _build_agent()
+    agent = ACPWrapper(worker)
     try:
         await run_agent(agent)
     finally:
