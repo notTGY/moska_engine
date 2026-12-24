@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-moska = "moska:main"
+moska = "moska.__main__:main"
 
 [dependency-groups]
 dev = [
