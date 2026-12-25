@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import assert from "node:assert";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { Agent } from "@earendil-works/pi-agent-core";
@@ -27,7 +28,7 @@ try {
 
     const weatherTools = await mcpToAgentTools(client);
 
-    const agents = {
+    const agentFactories = {
         "weather": () => {
             const weatherAgent = new Agent({
                 initialState: {
@@ -41,49 +42,54 @@ try {
         }
     }
 
+    let mainRun: Promise<void> | undefined;
+
     const sessionIdToAgent = new Map<string, Agent>();
     const sessionIdToWork = new Map<string, Promise<void>>();
     const sessionIdToResult = new Map<string, string>();
     const createSession = async (signal?: AbortSignal) => {
-        const agentFactory = agents["weather"];
+        const agentFactory = agentFactories["weather"];
         const sessionId = crypto.randomUUID();
         const _agent = agentFactory();
         sessionIdToResult.set(sessionId, '');
         _agent.subscribe((event) => {
             const result = sessionIdToResult.get(sessionId);
-            if (!result) throw new Error(`Result for session ${sessionId} not found`);
+            if (result === undefined) throw new Error(`Result for session ${sessionId} not found`);
             if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
                 sessionIdToResult.set(sessionId, result + event.assistantMessageEvent.delta);
             }
             if (event.type === "agent_end") {
-                console.log({result})
+                // console.log(`\n\x1b[35m${result}\x1b[0m`)
                 sessionIdToResult.set(sessionId, '');
-                agent.steer({
-                    role: "user",
-                    content: `Result from session ${sessionId}: ${result}`,
-                    timestamp: Date.now(),
-                })
+                if (mainRun) {
+                    agent.steer({
+                        role: "user",
+                        content: `Result from session ${sessionId}: ${result}`,
+                        timestamp: Date.now(),
+                    })
+                } else {
+                    mainRun = _agent.prompt(`Result from session ${sessionId}: ${result}`);
+                }
             }
         });
         sessionIdToAgent.set(sessionId, _agent);
         return sessionId;
     }
+
     const sendMessage = async (sessionId: string, message: string, signal?: AbortSignal) => {
-        const session = sessionIdToAgent.get(sessionId);
-        if (!session) throw new Error(`Session ${sessionId} not found`);
+        const _agent = sessionIdToAgent.get(sessionId);
+        if (!_agent) throw new Error(`Session ${sessionId} not found`);
         const existingWork = sessionIdToWork.get(sessionId);
         if (existingWork) {
-            session.steer({
+            _agent.steer({
                 role: "user",
                 content: message,
                 timestamp: Date.now(),
             });
         } else {
-            const work = session.prompt(message);
+            const work = _agent.prompt(message);
             sessionIdToWork.set(sessionId, work);
-            work.then((result) => {
-                console.log({result})
-            }).finally(() => {
+            work.then(()=>{}).finally(() => {
                 sessionIdToWork.delete(sessionId);
             });
         }
@@ -99,11 +105,11 @@ try {
     });
 
     agent.subscribe((event) => {
-        if (event.type === "message_update" && event.assistantMessageEvent.type === "thinking_delta") {
-            process.stdout.write("\x1b[32m");
-            process.stdout.write(event.assistantMessageEvent.delta);
-            process.stdout.write("\x1b[0m");
-        }
+        // if (event.type === "message_update" && event.assistantMessageEvent.type === "thinking_delta") {
+        //     process.stdout.write("\x1b[32m");
+        //     process.stdout.write(event.assistantMessageEvent.delta);
+        //     process.stdout.write("\x1b[0m");
+        // }
         if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
             process.stdout.write(event.assistantMessageEvent.delta);
         }
@@ -115,8 +121,17 @@ try {
         }
     });
 
-    const run = agent.prompt("What is the weather in Paris?");
-    await run;
+    mainRun = agent.prompt("What is the weather in Paris?");
+
+    while (true) {
+        assert(mainRun !== undefined, `resolving a session did not start main run`)
+        await mainRun;
+        const allWorks = Array.from(sessionIdToWork.values());
+        if (allWorks.length === 0) break;
+
+        await Promise.any(allWorks);
+
+    }
 } finally {
     await client.close();
 }
