@@ -73,7 +73,7 @@ try {
             return;
         }
         if (!agent) return;
-        if (mainRun) {
+        if (agent.state.isStreaming) {
             agent.steer({
                 role: "user",
                 content: input,
@@ -106,14 +106,19 @@ try {
                 // console.log(`\n\x1b[35m${result}\x1b[0m`)
                 sessionIdToResult.set(sessionId, '');
                 if (!agent) throw new Error("Main agent not found");
-                if (mainRun) {
+                const resultMessage = `Result from session ${sessionId}: ${result}`;
+                if (agent.state.isStreaming) {
                     agent.steer({
                         role: "user",
-                        content: `Result from session ${sessionId}: ${result}`,
+                        content: resultMessage,
                         timestamp: Date.now(),
                     })
                 } else {
-                    mainRun = agent.prompt(`Result from session ${sessionId}: ${result}`);
+                    mainRun = agent.prompt(resultMessage);
+                    if (wake) {
+                        wake();
+                        wake = null;
+                    }
                 }
             }
         });
@@ -163,11 +168,11 @@ try {
         }
         if (event.type === "tool_execution_start") {
             startTurn();
-            print(`\n\x1b[35mTool ${event.toolName}: ${JSON.stringify(event.args)}\x1b[0m\n`);
+            print(`Tool ${event.toolName}: ${JSON.stringify(event.args)}`, "#c084fc");
         }
         if (event.type === "tool_execution_end") {
             startTurn();
-            print(`\x1b[35mTool result: ${JSON.stringify(event.result)}\x1b[0m\n`);
+            print(`Tool result: ${JSON.stringify(event.result)}`, "#c084fc");
         }
     });
 

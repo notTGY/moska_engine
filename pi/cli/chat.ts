@@ -18,10 +18,10 @@ export async function chat(steer: (input: string) => void, onQuit?: () => void) 
     let current: TextRenderable | null = null;
     let currentText = "";
 
-    const print = (s: string) => {
+    const print = (s: string, fg: string = "black") => {
         if (!current) {
             currentText = s;
-            current = new TextRenderable(r, { content: currentText });
+            current = new TextRenderable(r, { content: currentText, fg, width: "100%" });
             log.add(current);
             return;
         }
@@ -37,7 +37,7 @@ export async function chat(steer: (input: string) => void, onQuit?: () => void) 
     input.on(InputRenderableEvents.ENTER, (v: string) => {
         if (!v.trim()) return;
         startTurn();
-        print(`> ${v}`);
+        log.add(new TextRenderable(r, { content: `${v}`, fg: "cyan", width: "100%", paddingTop: 1, paddingBottom: 1 }));
         startTurn();
         input.value = "";
         steer(v);
