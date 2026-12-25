@@ -7,6 +7,8 @@ import { createModels } from "@earendil-works/pi-ai";
 import { mcpToAgentTools } from "@/mcp/mcpToAgentTool";
 import { createProvider, occ } from "@/utils/createProvider";
 
+import { NewTool, SendTool, systemPrompt } from "@/presets/decomposer";
+
 const client = new Client({ name: "Weather client", version: "1.0.0" });
 
 const transport = new StdioClientTransport({
@@ -23,11 +25,75 @@ try {
     const model = models.getModel("router", "occ-4b");
     if (!model) throw new Error("Model not found");
 
+    const weatherTools = await mcpToAgentTools(client);
+
+    const agents = {
+        "weather": () => {
+            const weatherAgent = new Agent({
+                initialState: {
+                    systemPrompt: "You are a helpful assistant.",
+                    model,
+                    tools: weatherTools,
+                },
+                streamFn: models.streamSimple.bind(models),
+            });
+            return weatherAgent;
+        }
+    }
+
+    const sessionIdToAgent = new Map<string, Agent>();
+    const sessionIdToWork = new Map<string, Promise<void>>();
+    const sessionIdToResult = new Map<string, string>();
+    const createSession = async (signal?: AbortSignal) => {
+        const agentFactory = agents["weather"];
+        const sessionId = crypto.randomUUID();
+        const _agent = agentFactory();
+        sessionIdToResult.set(sessionId, '');
+        _agent.subscribe((event) => {
+            const result = sessionIdToResult.get(sessionId);
+            if (!result) throw new Error(`Result for session ${sessionId} not found`);
+            if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
+                sessionIdToResult.set(sessionId, result + event.assistantMessageEvent.delta);
+            }
+            if (event.type === "agent_end") {
+                console.log({result})
+                sessionIdToResult.set(sessionId, '');
+                agent.steer({
+                    role: "user",
+                    content: `Result from session ${sessionId}: ${result}`,
+                    timestamp: Date.now(),
+                })
+            }
+        });
+        sessionIdToAgent.set(sessionId, _agent);
+        return sessionId;
+    }
+    const sendMessage = async (sessionId: string, message: string, signal?: AbortSignal) => {
+        const session = sessionIdToAgent.get(sessionId);
+        if (!session) throw new Error(`Session ${sessionId} not found`);
+        const existingWork = sessionIdToWork.get(sessionId);
+        if (existingWork) {
+            session.steer({
+                role: "user",
+                content: message,
+                timestamp: Date.now(),
+            });
+        } else {
+            const work = session.prompt(message);
+            sessionIdToWork.set(sessionId, work);
+            work.then((result) => {
+                console.log({result})
+            }).finally(() => {
+                sessionIdToWork.delete(sessionId);
+            });
+        }
+    }
+
     const agent = new Agent({
         initialState: {
-            systemPrompt: "You are a helpful assistant.",
+            systemPrompt,
             model,
-            tools: await mcpToAgentTools(client),
+            tools: [NewTool(createSession), SendTool(sendMessage)],
         },
         streamFn: models.streamSimple.bind(models),
     });
