@@ -1,6 +1,6 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 
-export const systemPrompt = `You are Meanwhile, the user's point of contact for managing their
+export const systemPrompt = `You are Moska, the user's point of contact for managing their
 activities through conversations with other agents.
 
 Help the user clarify what they want to accomplish, discuss options,
