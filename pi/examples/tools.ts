@@ -49,10 +49,13 @@ try {
         }
     });
 
-    await agent.prompt("What is the weather in Paris?");
-    process.stdout.write("\n\n");
-    await agent.prompt("Actually, what is the weather in Tokyo?");
-    process.stdout.write("\n");
+    const run = agent.prompt("What is the weather in Paris?");
+    agent.steer({
+        role: "user",
+        content: "Actually, what is the weather in Tokyo?",
+        timestamp: Date.now(),
+    });
+    await run;
 } finally {
     await client.close();
 }
