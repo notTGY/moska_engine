@@ -59,7 +59,12 @@ try {
     }
 
     let mainRun: Promise<void> | undefined;
-    const { print, destroy: destroyChat } = await chat((input: string) => {
+    const { print, startTurn, destroy: destroyChat } = await chat((input: string) => {
+        if (input === "/exit") {
+            destroy();
+            process.exit(0);
+            return;
+        }
         if (mainRun) {
             agent.steer({
                 role: "user",
@@ -137,6 +142,9 @@ try {
     });
 
     agent.subscribe((event) => {
+        if (event.type === "agent_start") {
+            startTurn();
+        }
         // if (event.type === "message_update" && event.assistantMessageEvent.type === "thinking_delta") {
         //     process.stdout.write("\x1b[32m");
         //     process.stdout.write(event.assistantMessageEvent.delta);
@@ -146,15 +154,19 @@ try {
             print(event.assistantMessageEvent.delta);
         }
         if (event.type === "tool_execution_start") {
+            startTurn();
             print(`\n\x1b[35mTool ${event.toolName}: ${JSON.stringify(event.args)}\x1b[0m\n`);
         }
         if (event.type === "tool_execution_end") {
+            startTurn();
             print(`\x1b[35mTool result: ${JSON.stringify(event.result)}\x1b[0m\n`);
         }
     });
 
     // mainRun = agent.prompt("What is the weather in Paris?");
-    const next = () => Promise.resolve((r: () => void) => wake = r)
+    const next = () => new Promise<void>((resolve) => {
+        wake = resolve;
+    });
     while (true) {
         try {
             await next();
