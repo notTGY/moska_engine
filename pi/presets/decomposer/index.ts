@@ -80,6 +80,6 @@ what to do; do not blindly resend the message.`,
         const sessionId = (params as { "session-id": string })["session-id"];
         const message = (params as { message: string })["message"];
         await sendMessage(sessionId, message, signal);
-        return { content: [{ type: "text", text: "message sent" }], details: { sessionId } };
+        return { content: [{ type: "text", text: "{\"error\":null}" }], details: { error: null} };
     },
 })

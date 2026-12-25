@@ -7,6 +7,7 @@ import { createModels } from "@earendil-works/pi-ai";
 
 import { mcpToAgentTools } from "@/mcp/mcpToAgentTool";
 import { createProvider, occ } from "@/utils/createProvider";
+import { saveTrace } from "@/utils/saveTrace";
 
 import { NewTool, SendTool, systemPrompt } from "@/presets/decomposer";
 
@@ -68,7 +69,7 @@ try {
                         timestamp: Date.now(),
                     })
                 } else {
-                    mainRun = _agent.prompt(`Result from session ${sessionId}: ${result}`);
+                    mainRun = agent.prompt(`Result from session ${sessionId}: ${result}`);
                 }
             }
         });
@@ -130,7 +131,15 @@ try {
         if (allWorks.length === 0) break;
 
         await Promise.any(allWorks);
+    }
+    assert(sessionIdToWork.size === 0, `some sessions did not finish`)
 
+
+    saveTrace(agent, 'decomposer.trace.json');
+    for (const sessionId in sessionIdToResult) {
+        const subagent = sessionIdToAgent.get(sessionId);
+        assert(subagent !== undefined, `subagent ${sessionId} not found`);
+        saveTrace(subagent, `subagent.${sessionId}.trace.json`);
     }
 } finally {
     await client.close();
