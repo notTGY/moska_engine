@@ -5,7 +5,7 @@ import { Agent } from "@earendil-works/pi-agent-core";
 import { createModels } from "@earendil-works/pi-ai";
 
 import { mcpToAgentTools } from "@/mcp/mcpToAgentTool";
-import { createProvider, occThinking } from "@/utils/createProvider";
+import { createProvider, occ } from "@/utils/createProvider";
 
 const client = new Client({ name: "Weather client", version: "1.0.0" });
 
@@ -18,7 +18,7 @@ await client.connect(transport);
 
 try {
     const models = createModels();
-    const provider = createProvider([occThinking]);
+    const provider = createProvider([occ]);
     models.setProvider(provider);
     const model = models.getModel("router", "occ-4b");
     if (!model) throw new Error("Model not found");
