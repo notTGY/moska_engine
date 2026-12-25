@@ -1,0 +1,19 @@
+{
+  "name": "pi",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "^1.11.0",
+    "dotenv": "^18.0.10"
+  }
+}
