@@ -18,9 +18,9 @@ const agent = new Agent({
 
 agent.subscribe((event) => {
   if (event.type === "message_update" && event.assistantMessageEvent.type === "thinking_delta") {
-    process.stdout.write("\033[32m");
+    process.stdout.write("\x1b[32m");
     process.stdout.write(event.assistantMessageEvent.delta);
-    process.stdout.write("\033[0m");
+    process.stdout.write("\x1b[0m");
   }
   if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
     // Stream just the new text chunk
