@@ -14,14 +14,23 @@ import { chat } from '@/cli/chat'
 
 let aborted = false;
 const signal = new AbortController();
-const signalHandler = () => {
-    signal.abort();
+let wake: (() => void) | null = null;
+let agent: Agent | undefined;
+const sessionIdToAgent = new Map<string, Agent>();
+
+const quit = () => {
     aborted = true;
-}
-process.on("SIGINT", signalHandler);
-process.on("SIGTERM", signalHandler);
-process.on("SIGQUIT", signalHandler);
-process.on("SIGBREAK", signalHandler);
+    if (!signal.signal.aborted) signal.abort();
+    agent?.abort();
+    for (const subagent of sessionIdToAgent.values()) subagent.abort();
+    const resume = wake;
+    wake = null;
+    resume?.();
+};
+process.on("SIGINT", quit);
+process.on("SIGTERM", quit);
+process.on("SIGQUIT", quit);
+process.on("SIGBREAK", quit);
 
 const client = new Client({ name: "Weather client", version: "1.0.0" });
 
@@ -32,10 +41,9 @@ const transport = new StdioClientTransport({
 
 await client.connect(transport);
 
-let destroy: () => void = () => {};
+let destroy: () => void | Promise<void> = () => {};
 
 try {
-    let wake: (() => void) | null = null;
     const models = createModels();
     const provider = createProvider([occ]);
     models.setProvider(provider);
@@ -61,10 +69,10 @@ try {
     let mainRun: Promise<void> | undefined;
     const { print, startTurn, destroy: destroyChat } = await chat((input: string) => {
         if (input === "/exit") {
-            destroy();
-            process.exit(0);
+            quit();
             return;
         }
+        if (!agent) return;
         if (mainRun) {
             agent.steer({
                 role: "user",
@@ -78,10 +86,9 @@ try {
             wake();
             wake = null
         }
-    });
+    }, quit);
     destroy = destroyChat;
 
-    const sessionIdToAgent = new Map<string, Agent>();
     const sessionIdToWork = new Map<string, Promise<void>>();
     const sessionIdToResult = new Map<string, string>();
     const createSession = async (signal?: AbortSignal) => {
@@ -98,6 +105,7 @@ try {
             if (event.type === "agent_end") {
                 // console.log(`\n\x1b[35m${result}\x1b[0m`)
                 sessionIdToResult.set(sessionId, '');
+                if (!agent) throw new Error("Main agent not found");
                 if (mainRun) {
                     agent.steer({
                         role: "user",
@@ -132,7 +140,7 @@ try {
         }
     }
 
-    const agent = new Agent({
+    agent = new Agent({
         initialState: {
             systemPrompt,
             model,
@@ -165,9 +173,13 @@ try {
 
     // mainRun = agent.prompt("What is the weather in Paris?");
     const next = () => new Promise<void>((resolve) => {
+        if (aborted) {
+            resolve();
+            return;
+        }
         wake = resolve;
     });
-    while (true) {
+    while (!aborted) {
         try {
             await next();
         } catch (error) {
@@ -178,16 +190,18 @@ try {
         while (true) {
             assert(mainRun !== undefined, `resolving a session did not start main run`)
             await mainRun;
+            if (aborted) break;
             const allWorks = Array.from(sessionIdToWork.values());
             if (allWorks.length === 0) break;
 
             await Promise.any(allWorks);
         }
+        if (aborted) break;
         assert(sessionIdToWork.size === 0, `some sessions did not finish`)
     }
 
 
-    saveTrace(agent, 'decomposer.trace.json');
+    if (agent) saveTrace(agent, 'decomposer.trace.json');
     for (const sessionId in sessionIdToResult) {
         const subagent = sessionIdToAgent.get(sessionId);
         assert(subagent !== undefined, `subagent ${sessionId} not found`);
@@ -195,5 +209,5 @@ try {
     }
 } finally {
     await client.close();
-    destroy();
+    await destroy();
 }
