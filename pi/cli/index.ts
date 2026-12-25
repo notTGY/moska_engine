@@ -1,0 +1,187 @@
+import { fileURLToPath } from "node:url";
+import assert from "node:assert";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { Agent } from "@earendil-works/pi-agent-core";
+import { createModels } from "@earendil-works/pi-ai";
+
+import { mcpToAgentTools } from "@/mcp/mcpToAgentTool";
+import { createProvider, occ } from "@/utils/createProvider";
+import { saveTrace } from "@/utils/saveTrace";
+
+import { NewTool, SendTool, systemPrompt } from "@/presets/decomposer";
+import { chat } from '@/cli/chat'
+
+let aborted = false;
+const signal = new AbortController();
+const signalHandler = () => {
+    signal.abort();
+    aborted = true;
+}
+process.on("SIGINT", signalHandler);
+process.on("SIGTERM", signalHandler);
+process.on("SIGQUIT", signalHandler);
+process.on("SIGBREAK", signalHandler);
+
+const client = new Client({ name: "Weather client", version: "1.0.0" });
+
+const transport = new StdioClientTransport({
+    command: "bun",
+    args: ["run", fileURLToPath(new URL("../mcp/weather.ts", import.meta.url))],
+});
+
+await client.connect(transport);
+
+let destroy: () => void = () => {};
+
+try {
+    let wake: (() => void) | null = null;
+    const models = createModels();
+    const provider = createProvider([occ]);
+    models.setProvider(provider);
+    const model = models.getModel("router", "occ-4b");
+    if (!model) throw new Error("Model not found");
+
+    const weatherTools = await mcpToAgentTools(client);
+
+    const agentFactories = {
+        "weather": () => {
+            const weatherAgent = new Agent({
+                initialState: {
+                    systemPrompt: "You are a helpful assistant.",
+                    model,
+                    tools: weatherTools,
+                },
+                streamFn: models.streamSimple.bind(models),
+            });
+            return weatherAgent;
+        }
+    }
+
+    let mainRun: Promise<void> | undefined;
+    const { print, destroy: destroyChat } = await chat((input: string) => {
+        if (mainRun) {
+            agent.steer({
+                role: "user",
+                content: input,
+                timestamp: Date.now(),
+            })
+        } else {
+            mainRun = agent.prompt(input);
+        }
+        if (wake) {
+            wake();
+            wake = null
+        }
+    });
+    destroy = destroyChat;
+
+    const sessionIdToAgent = new Map<string, Agent>();
+    const sessionIdToWork = new Map<string, Promise<void>>();
+    const sessionIdToResult = new Map<string, string>();
+    const createSession = async (signal?: AbortSignal) => {
+        const agentFactory = agentFactories["weather"];
+        const sessionId = crypto.randomUUID();
+        const _agent = agentFactory();
+        sessionIdToResult.set(sessionId, '');
+        _agent.subscribe((event) => {
+            const result = sessionIdToResult.get(sessionId);
+            if (result === undefined) throw new Error(`Result for session ${sessionId} not found`);
+            if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
+                sessionIdToResult.set(sessionId, result + event.assistantMessageEvent.delta);
+            }
+            if (event.type === "agent_end") {
+                // console.log(`\n\x1b[35m${result}\x1b[0m`)
+                sessionIdToResult.set(sessionId, '');
+                if (mainRun) {
+                    agent.steer({
+                        role: "user",
+                        content: `Result from session ${sessionId}: ${result}`,
+                        timestamp: Date.now(),
+                    })
+                } else {
+                    mainRun = agent.prompt(`Result from session ${sessionId}: ${result}`);
+                }
+            }
+        });
+        sessionIdToAgent.set(sessionId, _agent);
+        return sessionId;
+    }
+
+    const sendMessage = async (sessionId: string, message: string, signal?: AbortSignal) => {
+        const _agent = sessionIdToAgent.get(sessionId);
+        if (!_agent) throw new Error(`Session ${sessionId} not found`);
+        const existingWork = sessionIdToWork.get(sessionId);
+        if (existingWork) {
+            _agent.steer({
+                role: "user",
+                content: message,
+                timestamp: Date.now(),
+            });
+        } else {
+            const work = _agent.prompt(message);
+            sessionIdToWork.set(sessionId, work);
+            work.then(()=>{}).finally(() => {
+                sessionIdToWork.delete(sessionId);
+            });
+        }
+    }
+
+    const agent = new Agent({
+        initialState: {
+            systemPrompt,
+            model,
+            tools: [NewTool(createSession), SendTool(sendMessage)],
+        },
+        streamFn: models.streamSimple.bind(models),
+    });
+
+    agent.subscribe((event) => {
+        // if (event.type === "message_update" && event.assistantMessageEvent.type === "thinking_delta") {
+        //     process.stdout.write("\x1b[32m");
+        //     process.stdout.write(event.assistantMessageEvent.delta);
+        //     process.stdout.write("\x1b[0m");
+        // }
+        if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
+            print(event.assistantMessageEvent.delta);
+        }
+        if (event.type === "tool_execution_start") {
+            print(`\n\x1b[35mTool ${event.toolName}: ${JSON.stringify(event.args)}\x1b[0m\n`);
+        }
+        if (event.type === "tool_execution_end") {
+            print(`\x1b[35mTool result: ${JSON.stringify(event.result)}\x1b[0m\n`);
+        }
+    });
+
+    // mainRun = agent.prompt("What is the weather in Paris?");
+    const next = () => Promise.resolve((r: () => void) => wake = r)
+    while (true) {
+        try {
+            await next();
+        } catch (error) {
+            if (error instanceof AbortSignal) break;
+            throw error;
+        }
+        if (aborted) break;
+        while (true) {
+            assert(mainRun !== undefined, `resolving a session did not start main run`)
+            await mainRun;
+            const allWorks = Array.from(sessionIdToWork.values());
+            if (allWorks.length === 0) break;
+
+            await Promise.any(allWorks);
+        }
+        assert(sessionIdToWork.size === 0, `some sessions did not finish`)
+    }
+
+
+    saveTrace(agent, 'decomposer.trace.json');
+    for (const sessionId in sessionIdToResult) {
+        const subagent = sessionIdToAgent.get(sessionId);
+        assert(subagent !== undefined, `subagent ${sessionId} not found`);
+        saveTrace(subagent, `subagent.${sessionId}.trace.json`);
+    }
+} finally {
+    await client.close();
+    destroy();
+}
