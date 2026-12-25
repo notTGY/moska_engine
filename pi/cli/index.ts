@@ -67,7 +67,7 @@ try {
     }
 
     let mainRun: Promise<void> | undefined;
-    const { print, startTurn, destroy: destroyChat } = await chat((input: string) => {
+    const { print, startTurn, destroy: destroyChat, increaseCount, decreaseCount } = await chat((input: string) => {
         if (input === "/exit") {
             quit();
             return;
@@ -137,9 +137,10 @@ try {
                 timestamp: Date.now(),
             });
         } else {
+            increaseCount()
             const work = _agent.prompt(message);
             sessionIdToWork.set(sessionId, work);
-            work.then(()=>{}).finally(() => {
+            work.then(()=>{decreaseCount()}).finally(() => {
                 sessionIdToWork.delete(sessionId);
             });
         }
