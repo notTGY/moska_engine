@@ -137,10 +137,11 @@ try {
                 timestamp: Date.now(),
             });
         } else {
-            increaseCount()
+            increaseCount();
             const work = _agent.prompt(message);
             sessionIdToWork.set(sessionId, work);
-            work.then(()=>{decreaseCount()}).finally(() => {
+            work.finally(() => {
+                decreaseCount();
                 sessionIdToWork.delete(sessionId);
             });
         }
@@ -155,8 +156,25 @@ try {
         streamFn: models.streamSimple.bind(models),
     });
 
+    const formatToolResult = (result: unknown) => {
+        if (result && typeof result === "object" && "content" in result) {
+            const content = (result as { content?: unknown }).content;
+            if (Array.isArray(content)) {
+                const texts = content
+                    .filter((block): block is { type: string; text: string } =>
+                        !!block && typeof block === "object" && (block as { type?: unknown }).type === "text" && typeof (block as { text?: unknown }).text === "string")
+                    .map((block) => block.text);
+                if (texts.length > 0) return texts.join("\n");
+            }
+        }
+        return JSON.stringify(result);
+    };
+
     agent.subscribe((event) => {
         if (event.type === "agent_start") {
+            startTurn();
+        }
+        if (event.type === "message_start" && event.message.role === "assistant") {
             startTurn();
         }
         // if (event.type === "message_update" && event.assistantMessageEvent.type === "thinking_delta") {
@@ -170,10 +188,12 @@ try {
         if (event.type === "tool_execution_start") {
             startTurn();
             print(`Tool ${event.toolName}: ${JSON.stringify(event.args)}`, "#c084fc");
+            startTurn();
         }
         if (event.type === "tool_execution_end") {
             startTurn();
-            print(`Tool result: ${JSON.stringify(event.result)}`, "#c084fc");
+            print(`Tool result: ${formatToolResult(event.result)}`, "#c084fc");
+            startTurn();
         }
     });
 
