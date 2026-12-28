@@ -34,6 +34,7 @@ class DecomposerSession(SessionWithMCP):
         send: Callable[[dict], dict],
         mcpClient: MCPClient | None = None,
         client_parameters: ClientParameters | None = None,
+        run_budget_s: float | None = None,
     ):
         super().__init__(
             client=client,
@@ -46,6 +47,8 @@ class DecomposerSession(SessionWithMCP):
         self.subsessions = {}
         self.active_subsessions = set()
         self.end_event = asyncio.Event()
+        self.run_budget_s = run_budget_s
+        self._deadline_task = None
 
         self.history = [
             {
@@ -91,9 +94,11 @@ class DecomposerSession(SessionWithMCP):
         ]
 
     def close(self):
+        self._cancel_deadline()
         super().close()
         for session in self.subsessions.values():
             session.close()
+        self.end_event.set()
 
     async def execute(self, tool_calls: list[dict]):
         results = []
@@ -132,10 +137,24 @@ class DecomposerSession(SessionWithMCP):
 
         if len(self.active_subsessions) == 0:
             self.end_event.set()
+            self._cancel_deadline()
 
     def prompt(self, prompt: Any):
+        if self._deadline_task is None and self.run_budget_s is not None:
+            self._deadline_task = asyncio.create_task(self._watch_deadline())
         self.end_event.clear()
         super().prompt(prompt)
+
+    async def _watch_deadline(self):
+        assert self.run_budget_s is not None, "Run budget is not set, but deadline scheduled"
+        await asyncio.sleep(self.run_budget_s)
+        self._deadline_task = None
+        self.close()
+
+    def _cancel_deadline(self):
+        if self._deadline_task is not None:
+            self._deadline_task.cancel()
+            self._deadline_task = None
 
 
 class DecomposerWorker(WorkerWithConc):
@@ -145,11 +164,13 @@ class DecomposerWorker(WorkerWithConc):
         agents: list[Agent],
         conc: int | None = None,
         client_parameters: ClientParameters | None = None,
+        run_budget_s: float | None = None,
     ):
         super().__init__(conc=conc)
         self.client = client
         self.agents = agents
         self.client_parameters = client_parameters
+        self.run_budget_s = run_budget_s
         self.subsessions = {}
         self.__delivery_tasks = {}
 
@@ -177,6 +198,9 @@ class DecomposerWorker(WorkerWithConc):
 
     async def __deliver_result(self, _session: DecomposerSession, session: BaseSession):
         await session.ready.wait()
+        if _session.end_event.is_set():
+            self.__delivery_tasks.pop(session.session_id, None)
+            return
         session.ready.clear()
         result = session.history[-1]["content"]
         content = f"From session {session.session_id}: {result}"
@@ -209,6 +233,7 @@ class DecomposerWorker(WorkerWithConc):
             send=self.send,
             agents=self.agents,
             client_parameters=self.client_parameters,
+            run_budget_s=self.run_budget_s,
         )
 
     async def _watch_session(self, session: BaseSession):

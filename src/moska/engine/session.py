@@ -45,6 +45,7 @@ class BaseSession:
         if self.__task:
             self.__task.cancel()
         self.__task = None
+        self.ready.set()
 
     async def invoke(self, messages: list[dict]):
         raise NotImplementedError("invoke must be set")
