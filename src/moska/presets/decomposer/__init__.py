@@ -146,7 +146,9 @@ class DecomposerSession(SessionWithMCP):
         super().prompt(prompt)
 
     async def _watch_deadline(self):
-        assert self.run_budget_s is not None, "Run budget is not set, but deadline scheduled"
+        assert self.run_budget_s is not None, (
+            "Run budget is not set, but deadline scheduled"
+        )
         await asyncio.sleep(self.run_budget_s)
         self._deadline_task = None
         self.close()

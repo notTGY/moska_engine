@@ -41,9 +41,7 @@ class KeenableBackend:
             headers["X-Keenable-Title"] = _TITLE
             self._search_path = "/v1/search/public"
             self._fetch_path = "/v1/fetch/public"
-        self._client = httpx2.AsyncClient(
-            base_url=_API, timeout=20.0, headers=headers
-        )
+        self._client = httpx2.AsyncClient(base_url=_API, timeout=20.0, headers=headers)
 
     def reset(self) -> None:
         self._next_id = 1
@@ -140,9 +138,7 @@ class KeenableBackend:
 
     async def _fetch_lines(self, url: str) -> list[str] | dict:
         try:
-            response = await self._client.post(
-                self._fetch_path, json={"urls": [url]}
-            )
+            response = await self._client.post(self._fetch_path, json={"urls": [url]})
             response.raise_for_status()
             page = (response.json().get("results") or [{}])[0]
         except (httpx2.HTTPError, ValueError) as error:

@@ -19,7 +19,9 @@ class ACPWrapper:
     def on_connect(self, conn: Any) -> None:
         self._conn = conn
 
-    async def initialize(self, protocol_version: int, **kwargs: Any) -> InitializeResponse:
+    async def initialize(
+        self, protocol_version: int, **kwargs: Any
+    ) -> InitializeResponse:
         if not self._initialized:
             await self.worker.initialize(self._dispatch)
             self._initialized = True
@@ -31,7 +33,11 @@ class ACPWrapper:
         session_id = session.session_id
 
         def cb(event: dict[str, Any]) -> None:
-            payload = event if event.get("session_id") else {**event, "session_id": session_id}
+            payload = (
+                event
+                if event.get("session_id")
+                else {**event, "session_id": session_id}
+            )
             self._dispatch(payload)
 
         session.cb = cb
@@ -43,7 +49,11 @@ class ACPWrapper:
         session = self.worker.sessions[session_id]
         self._streamed.discard(session_id)
         text = "".join(
-            (block.get("text") if isinstance(block, dict) else getattr(block, "text", None))
+            (
+                block.get("text")
+                if isinstance(block, dict)
+                else getattr(block, "text", None)
+            )
             or ""
             for block in prompt
         )

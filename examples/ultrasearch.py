@@ -7,7 +7,6 @@ from moska.presets import (
     Agent,
     ClientParameters,
     DecomposerWorker,
-    WorkerWithMCP,
     print_cb,
 )
 
