@@ -18,11 +18,16 @@ def cb(x):
     pass
 
 
-async def load_tasks():
+async def load_tasks(N: int | None = None, k: int = 1):
     task_file = REPO_ROOT / "artifacts/browsecomp_plus/tasks.jsonl"
     try:
         with task_file.open("r") as f:
             tasks = [json.loads(line) for line in f]
+            if N is not None:
+                tasks = tasks[:N]
+            if k > 1:
+                # cache safely put same task k times
+                tasks = [task for task in tasks for _ in range(k)]
     except FileNotFoundError:
         raise FileNotFoundError(f"Task file not found: {task_file}")
     return tasks
@@ -70,13 +75,13 @@ async def main():
 
     await worker.initialize(cb)
 
-    tasks = await load_tasks()
+    tasks = await load_tasks(N=100, k=3)
     sessions = []
     for task in tasks:
         session = await worker.new_session()
         await worker.prompt(
             session_id=session.session_id,
-            prompt={"role": "user", "content": task},
+            prompt={"role": "user", "content": task["question"]},
         )
         sessions.append(session)
 
