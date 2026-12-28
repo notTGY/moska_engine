@@ -88,7 +88,6 @@ async def main():
         print(f"Score: {result['score']} ({result['status']})")
 
     tasks = await load_tasks(N=1, k=1)
-    sessions = []
     jobs = []
     for task in tasks:
         session = await worker.new_session()
@@ -96,8 +95,6 @@ async def main():
             session_id=session.session_id,
             prompt={"role": "user", "content": task["question"]},
         )
-        sessions.append(session)
-
         jobs.append(run_job(session, task))
 
     await asyncio.gather(*jobs)
