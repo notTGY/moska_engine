@@ -4,7 +4,7 @@ import httpx2
 
 
 class HostedBackend:
-    def __init__(self, source: str = "browsecomp_plus", conc: int | None = None):
+    def __init__(self, source: str, conc: int | None = None):
         self.source = source
         self._client = httpx2.AsyncClient(
             base_url=os.environ["HOSTED_SEARCH_URL"].rstrip("/"),

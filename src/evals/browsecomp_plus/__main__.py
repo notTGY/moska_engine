@@ -48,7 +48,7 @@ async def main():
     )
     search_worker = SearchWorker(
         client,
-        backend=HostedBackend(conc=512),
+        backend=HostedBackend(source="browsecomp_plus", conc=512),
         client_parameters=ClientParameters(
             model="occ-4b",
             temperature=1.0,
