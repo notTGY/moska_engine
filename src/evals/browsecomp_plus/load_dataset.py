@@ -1,6 +1,6 @@
 import base64
-from pathlib import Path
 import hashlib
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -28,11 +28,25 @@ if __name__ == "__main__":
     import argparse
     import json
 
-    parser = argparse.ArgumentParser(description="Prepare private, decoded BrowseComp-Plus tasks")
-    parser.add_argument("--output", type=Path, default=REPO_ROOT / "artifacts/browsecomp_plus/tasks.jsonl")
+    parser = argparse.ArgumentParser(
+        description="Prepare private, decoded BrowseComp-Plus tasks"
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=REPO_ROOT / "artifacts/browsecomp_plus/tasks.jsonl",
+    )
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w") as output:
         for index, (question, answer) in enumerate(load(), 1):
-            output.write(json.dumps({"task_id": f"browsecomp-{index:04d}", "question": question,
-                                     "answer": answer}) + "\n")
+            output.write(
+                json.dumps(
+                    {
+                        "task_id": f"browsecomp-{index:04d}",
+                        "question": question,
+                        "answer": answer,
+                    }
+                )
+                + "\n"
+            )

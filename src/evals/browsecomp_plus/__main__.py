@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 
 from openai import AsyncOpenAI
 
@@ -9,12 +11,22 @@ from moska.presets import (
     DecomposerWorker,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
 def cb(x):
     pass
 
+
 async def load_tasks():
-    tasks = ["How tall is the Eiffel Tower?"]
+    task_file = REPO_ROOT / "artifacts/browsecomp_plus/tasks.jsonl"
+    try:
+        with task_file.open("r") as f:
+            tasks = [json.loads(line) for line in f]
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Task file not found: {task_file}")
     return tasks
+
 
 async def main():
     client = AsyncOpenAI()
