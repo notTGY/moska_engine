@@ -4,7 +4,7 @@ import httpx2
 
 
 class HostedBackend:
-    def __init__(self, source: str = "browsecomp_plus"):
+    def __init__(self, source: str = "browsecomp_plus", conc: int | None = None):
         self.source = source
         self._client = httpx2.AsyncClient(
             base_url=os.environ["HOSTED_SEARCH_URL"].rstrip("/"),
@@ -15,6 +15,7 @@ class HostedBackend:
                 "Authorization": f"Bearer {os.environ['HOSTED_SEARCH_API_KEY']}",
                 "Content-Type": "application/json",
             },
+            limits=httpx2.Limits(max_connections=conc),
         )
 
     def reset(self) -> None:

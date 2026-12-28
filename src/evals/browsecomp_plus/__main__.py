@@ -27,7 +27,7 @@ async def main():
     )
     search_worker = SearchWorker(
         client,
-        backend=HostedBackend(),
+        backend=HostedBackend(conc=512),
         client_parameters=ClientParameters(
             model="occ-4b",
             temperature=1.0,
@@ -53,6 +53,7 @@ async def main():
         ],
         client_parameters=client_parameters,
         run_budget_s=15 * 60.0,
+        conc=512,
     )
 
     await worker.initialize(cb)
