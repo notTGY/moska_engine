@@ -4,10 +4,12 @@ from pathlib import Path
 
 from openai import AsyncOpenAI
 
+from evals.browsecomp_plus import Judge
 from moska.harness.search import HostedBackend, SearchWorker
 from moska.presets import (
     Agent,
     ClientParameters,
+    DecomposerSession,
     DecomposerWorker,
 )
 
@@ -35,6 +37,8 @@ async def load_tasks(N: int | None = None, k: int = 1):
 
 async def main():
     client = AsyncOpenAI()
+    judge = Judge()
+
     client_parameters = ClientParameters(
         model="occ-4b",
         temperature=0.7,
@@ -75,8 +79,17 @@ async def main():
 
     await worker.initialize(cb)
 
-    tasks = await load_tasks(N=100, k=3)
+    async def run_job(session: DecomposerSession, task: dict[str, str]):
+        await session.end_event.wait()
+        session.end_event.clear()
+        final_output = session.history[-1]["content"]
+        result = await judge.evaluate(task, final_output)
+        print(f"Final output: {final_output}")
+        print(f"Score: {result['score']} ({result['status']})")
+
+    tasks = await load_tasks(N=1, k=1)
     sessions = []
+    jobs = []
     for task in tasks:
         session = await worker.new_session()
         await worker.prompt(
@@ -85,12 +98,10 @@ async def main():
         )
         sessions.append(session)
 
-    await asyncio.gather(*[session.end_event.wait() for session in sessions])
-    for session in sessions:
-        session.end_event.clear()
-        final_output = session.history[-1]["content"]
-        print(f"Final output: {final_output}")
+        jobs.append(run_job(session, task))
 
+    await asyncio.gather(*jobs)
+    await judge.aclose()
     worker.close()
 
 
